@@ -103,13 +103,16 @@ type LooseAckEmitter = {
   };
 };
 
-/** The real socket: same origin, default transports (polling upgraded to WebSocket). */
+/**
+ * The real socket, default transports (polling upgraded to WebSocket). Same origin, unless a
+ * hosted build names the API's own address (`VITE_SOCKET_URL`), because the static host
+ * cannot pass a live connection through (docs/deployment/vercel.md).
+ */
 export const createSocketIoSocket: SocketFactory = (auth) => {
-  const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({
-    path: SOCKET_IO_PATH,
-    autoConnect: false,
-    auth,
-  });
+  const options = { path: SOCKET_IO_PATH, autoConnect: false, auth };
+  const url = import.meta.env.VITE_SOCKET_URL;
+  const socket: Socket<ServerToClientEvents, ClientToServerEvents> =
+    url === undefined || url === '' ? io(options) : io(url, options);
   return {
     get connected() {
       return socket.connected;
