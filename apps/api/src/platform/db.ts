@@ -9,9 +9,9 @@ export const createPool = (config: AppConfig, logger: Logger): Pool => {
   const pool = new pg.Pool({
     connectionString: config.DATABASE_URL,
     application_name: 'focus-flow-api',
-    max: 10,
+    max: config.DATABASE_POOL_MAX,
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 2_000,
+    connectionTimeoutMillis: config.DATABASE_CONNECT_TIMEOUT_MS,
   });
 
   // An idle client can fail in the background (server restart, dropped TCP

@@ -75,6 +75,25 @@ const configSchema = z
     REDIS_URL: requiredUrl,
     REDIS_KEY_PREFIX: z.string().min(1).default('ff:'),
     SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1).max(120_000).default(10_000),
+    // The PostgreSQL pool: how many connections one process may hold, and how long a request
+    // waits for a free one before it fails. A page load fires many requests at once.
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(200).default(20),
+    DATABASE_CONNECT_TIMEOUT_MS: durationMs.default(5_000),
+
+    // Hosted deployment (docs/deployment/vercel.md). The web origins that may open a live
+    // connection from another address (comma-separated; empty = same origin only), and how
+    // many reverse proxies stand in front of HTTP requests.
+    WEB_ORIGINS: z
+      .string()
+      .default('')
+      .transform((raw) =>
+        raw
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter((entry) => entry !== ''),
+      )
+      .pipe(z.array(z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin))),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
 
     // Auth (Phase 1, docs/architecture/auth.md).
     JWT_ACCESS_SECRETS: jwtAccessSecretsSchema,

@@ -23,6 +23,10 @@ describe('loadConfig', () => {
       REDIS_URL: baseEnv.REDIS_URL,
       REDIS_KEY_PREFIX: 'ff:',
       SHUTDOWN_TIMEOUT_MS: 10_000,
+      DATABASE_POOL_MAX: 20,
+      DATABASE_CONNECT_TIMEOUT_MS: 5_000,
+      WEB_ORIGINS: [],
+      TRUST_PROXY_HOPS: 1,
       JWT_ACCESS_SECRETS: [{ kid: 'k1', secret: '0123456789abcdef0123456789abcdef' }],
       JWT_ISSUER: 'focus-flow',
       JWT_AUDIENCE: 'focus-flow',
@@ -132,6 +136,33 @@ describe('loadConfig', () => {
     expect(config.ACCESS_TOKEN_TTL_SECONDS).toBe(300);
     expect(config.REFRESH_TOKEN_TTL_SECONDS).toBe(86_400);
     expect(config.REFRESH_OVERLAP_SECONDS).toBe(5);
+  });
+
+  it('reads and bounds the database pool settings', () => {
+    const config = loadConfig({
+      ...baseEnv,
+      DATABASE_POOL_MAX: '35',
+      DATABASE_CONNECT_TIMEOUT_MS: '8000',
+    });
+    expect(config.DATABASE_POOL_MAX).toBe(35);
+    expect(config.DATABASE_CONNECT_TIMEOUT_MS).toBe(8_000);
+    expect(() => loadConfig({ ...baseEnv, DATABASE_POOL_MAX: '0' })).toThrow(/DATABASE_POOL_MAX/);
+    expect(() => loadConfig({ ...baseEnv, DATABASE_POOL_MAX: '500' })).toThrow(/DATABASE_POOL_MAX/);
+    expect(() => loadConfig({ ...baseEnv, DATABASE_CONNECT_TIMEOUT_MS: '50' })).toThrow(
+      /DATABASE_CONNECT_TIMEOUT_MS/,
+    );
+  });
+
+  it('reads the hosted web origins as bare origins and bounds the proxy count', () => {
+    const config = loadConfig({
+      ...baseEnv,
+      WEB_ORIGINS: 'https://app.example.com/, https://preview.example.com',
+      TRUST_PROXY_HOPS: '2',
+    });
+    expect(config.WEB_ORIGINS).toEqual(['https://app.example.com', 'https://preview.example.com']);
+    expect(config.TRUST_PROXY_HOPS).toBe(2);
+    expect(() => loadConfig({ ...baseEnv, WEB_ORIGINS: '*' })).toThrow(/WEB_ORIGINS/);
+    expect(() => loadConfig({ ...baseEnv, TRUST_PROXY_HOPS: '0' })).toThrow(/TRUST_PROXY_HOPS/);
   });
 
   it('reads the room limits', () => {

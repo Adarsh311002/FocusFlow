@@ -58,6 +58,8 @@ export const createSocketServer = ({
   const io: AppServer = new Server(httpServer, {
     path: SOCKET_IO_PATH,
     serveClient: false,
+    // Only for a web app served from another address; the same origin needs no CORS.
+    ...(config.WEB_ORIGINS.length > 0 ? { cors: { origin: config.WEB_ORIGINS } } : {}),
     pingInterval: config.SOCKET_PING_INTERVAL_MS,
     pingTimeout: config.SOCKET_PING_TIMEOUT_MS,
     maxHttpBufferSize: MAX_SOCKET_MESSAGE_BYTES,

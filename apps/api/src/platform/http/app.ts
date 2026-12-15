@@ -78,7 +78,7 @@ export const createApp = ({
 
   if (config.APP_ENV === 'production') {
     // Behind a reverse proxy the client address and protocol come from its headers.
-    app.set('trust proxy', 1);
+    app.set('trust proxy', config.TRUST_PROXY_HOPS);
   }
 
   // The request id is established first so both HTTP logs and error logs carry it.

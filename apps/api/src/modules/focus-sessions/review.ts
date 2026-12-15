@@ -136,16 +136,17 @@ export const getFocusInsights = async (
   query: FocusSessionInsightsQuery,
 ): Promise<FocusSessionInsightsResponse> => {
   const previous = previousPeriod(query);
-  const [minutes, completedMinutes, dailyGoalSeconds, deepUnbrokenRun] = await Promise.all([
-    sumEndedSessionsByMinuteDetailed(deps.db, userId, {
-      // No session can predate 1970, whatever the previous period's dates say.
-      fromMs: Math.max(0, utcMidnightMs(previous.from, -2)),
-      toMs: Math.min(utcMidnightMs(query.to, 3), REVIEW_MAX_INSTANT_MS),
-    }),
-    listCompletedSessionMinutes(deps.db, userId),
-    findDailyGoalSeconds(deps.db, userId),
-    countUnbrokenDeepFocusRun(deps.db, userId),
-  ]);
+  // One after another, not in parallel: a page load asks for several insights at once, and
+  // four connections per request exhausted the pool ("timeout exceeded when trying to
+  // connect", a 500). Each read takes a few milliseconds, so a request holds one connection.
+  const minutes = await sumEndedSessionsByMinuteDetailed(deps.db, userId, {
+    // No session can predate 1970, whatever the previous period's dates say.
+    fromMs: Math.max(0, utcMidnightMs(previous.from, -2)),
+    toMs: Math.min(utcMidnightMs(query.to, 3), REVIEW_MAX_INSTANT_MS),
+  });
+  const completedMinutes = await listCompletedSessionMinutes(deps.db, userId);
+  const dailyGoalSeconds = await findDailyGoalSeconds(deps.db, userId);
+  const deepUnbrokenRun = await countUnbrokenDeepFocusRun(deps.db, userId);
   return buildInsights({
     query,
     minutes,
