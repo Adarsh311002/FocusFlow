@@ -11,6 +11,7 @@ import { ConnectionStatus } from '../realtime/connection-status';
 import { CurrentTask } from '../tasks/current-task';
 import { TasksPanel } from '../tasks/tasks-panel';
 import { ParkedThoughts } from '../thoughts/thoughts';
+import { GettingStarted } from '../tour/getting-started';
 import { WeeklyTopThree } from '../weekly/weekly-top-three';
 import { TodayStrip } from './today-strip';
 import { WeekOverview } from './week-overview';
@@ -155,6 +156,9 @@ export function DashboardPage() {
         <>
           <Block index={1}>
             <Clearing />
+          </Block>
+          <Block index={2} className="empty:hidden">
+            <GettingStarted />
           </Block>
           <Block index={2}>
             <TodayStrip />

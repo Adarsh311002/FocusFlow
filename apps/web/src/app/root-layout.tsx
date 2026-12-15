@@ -11,6 +11,8 @@ import { DailyIntentionRitual } from '../features/intention/intention-ritual';
 import { useOptionalRealtimeStatus } from '../features/realtime/realtime-provider';
 import { avatarGlyph } from '../features/settings/settings-page';
 import { TogetherNotices } from '../features/together/together-notices';
+import { openTour } from '../features/tour/tour-storage';
+import { WelcomeTour } from '../features/tour/welcome-tour';
 import { WeeklyReviewRitual } from '../features/weekly/weekly-ritual';
 import { AmbientBackground } from '../ui/ambient-background';
 import { JungleAttention, JungleHint } from '../ui/jungle/critters';
@@ -20,6 +22,7 @@ import { playLeafTick } from '../ui/jungle/soundscape';
 import { NeuronMark } from '../ui/neuron-mark';
 import { buttonClass } from '../ui/primitives';
 import { useTheme } from '../ui/theme';
+import { DocumentTitle } from './document-title';
 
 const SECTIONS = [
   { to: '/dashboard', label: 'Dashboard' },
@@ -61,6 +64,7 @@ export function AppNav() {
               )}
               <Link
                 to={section.to}
+                data-tour={`nav-${section.to.slice(1)}`}
                 onMouseEnter={playLeafTick}
                 className="relative block rounded-full px-3 py-2 text-sm text-muted transition-colors hover:text-ink sm:px-4"
                 activeProps={{ 'aria-current': 'page', className: 'text-ink' }}
@@ -190,7 +194,7 @@ function AccountMenu() {
   }
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} data-tour="account" className="relative">
       <button
         type="button"
         aria-haspopup="menu"
@@ -268,6 +272,17 @@ function AccountMenu() {
             >
               Goals
             </Link>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                openTour();
+              }}
+              className={buttonClass('ghost', 'w-full')}
+            >
+              Take the tour
+            </button>
             <MenuThemeToggle />
             <button
               type="button"
@@ -299,16 +314,28 @@ export function RootLayout() {
   const deepFocus = useDeepFocusActive();
   if (pathname === '/') {
     // The landing page is its own full-bleed world with its own navigation.
-    return <Outlet />;
+    return (
+      <>
+        <DocumentTitle />
+        <Outlet />
+      </>
+    );
   }
   return (
     <div className="ff-grain relative min-h-screen text-ink">
+      <DocumentTitle />
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] focus:rounded-full focus:bg-focus focus:px-5 focus:py-2.5 focus:text-sm focus:text-focus-ink"
+      >
+        Skip to content
+      </a>
       <AmbientBackground />
       <HangingCanopy variant="app" />
       {/* DF5: under Deep Focus the page behind is out of reach (keyboard and screen readers). */}
       <header inert={deepFocus} className="sticky top-0 z-40 flex justify-center px-4 pt-4">
         <div className="flex w-full max-w-6xl items-center justify-between gap-3 rounded-full border border-line bg-canvas-2/70 px-3 py-2 shadow-card backdrop-blur-2xl">
-          <Link to="/" className="flex items-center gap-2 pl-2">
+          <Link to="/" className="flex items-center gap-2 py-2 pl-2">
             <NeuronMark />
             <h1 className="sr-only font-display text-xl sm:not-sr-only">Focus Flow</h1>
           </Link>
@@ -320,7 +347,12 @@ export function RootLayout() {
           </div>
         </div>
       </header>
-      <main inert={deepFocus} className="mx-auto w-full max-w-6xl px-6 pt-10 pb-20">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        inert={deepFocus}
+        className="mx-auto w-full max-w-6xl px-6 pt-10 pb-20 focus:outline-none"
+      >
         <Outlet />
       </main>
       <ForestSoundToggle />
@@ -328,6 +360,7 @@ export function RootLayout() {
       {!deepFocus && (
         <>
           <ForestUnlocks />
+          <WelcomeTour />
           <WeeklyReviewRitual />
           <DailyIntentionRitual />
           <JungleAttention />

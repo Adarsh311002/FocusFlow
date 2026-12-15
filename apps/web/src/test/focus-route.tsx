@@ -16,6 +16,7 @@ import { RequireAuth } from '../features/auth/require-auth';
 import { DashboardPage } from '../features/dashboard/dashboard-page';
 import { DeepFocusPage } from '../features/deep-focus/deep-focus-page';
 import { useFocusSessionEvents } from '../features/focus/focus-queries';
+import { IntentionPromptProvider } from '../features/intention/intention-ritual';
 import type { RealtimeClient } from '../features/realtime/realtime-client';
 import { RealtimeProvider } from '../features/realtime/realtime-provider';
 import { ReviewPage } from '../features/review/review-page';
@@ -98,6 +99,8 @@ export function renderFocusApp(
     strict?: boolean;
     /** A real realtime client over a fake socket, instead of the stub. */
     client?: RealtimeClient;
+    /** Mount the rituals and the welcome tour, as the real app does. */
+    prompts?: boolean;
   } = {},
 ) {
   const rootRoute = createRootRoute({ component: RootLayout });
@@ -146,7 +149,13 @@ export function renderFocusApp(
         <RealtimeProvider client={options.client ?? realtime}>
           <FocusSessionEvents />
           <SessionHarness />
-          <RouterProvider router={router} />
+          {options.prompts === true ? (
+            <IntentionPromptProvider>
+              <RouterProvider router={router} />
+            </IntentionPromptProvider>
+          ) : (
+            <RouterProvider router={router} />
+          )}
         </RealtimeProvider>
       </AuthProvider>
     </QueryClientProvider>

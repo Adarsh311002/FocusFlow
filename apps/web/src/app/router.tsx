@@ -14,9 +14,15 @@ import { RoomsPage } from '../features/rooms/rooms-page';
 import { SettingsPage } from '../features/settings/settings-page';
 import { SystemStatus } from '../features/system/system-status';
 import { BuddiesPage } from '../features/together/buddies-page';
+import { ErrorPage } from './error-page';
+import { NotFoundPage } from './not-found';
 import { RootLayout } from './root-layout';
 
-const rootRoute = createRootRoute({ component: RootLayout });
+const rootRoute = createRootRoute({
+  component: RootLayout,
+  notFoundComponent: NotFoundPage,
+  errorComponent: ErrorPage,
+});
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -197,7 +203,7 @@ const routeTree = rootRoute.addChildren([
   buddiesRoute,
 ]);
 
-export const router = createRouter({ routeTree });
+export const router = createRouter({ routeTree, defaultErrorComponent: ErrorPage });
 
 declare module '@tanstack/react-router' {
   interface Register {

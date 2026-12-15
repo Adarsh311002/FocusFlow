@@ -36,20 +36,26 @@ type PromptState = {
   /** The weekly review (WR4) is due or deciding: the daily intention waits for it. */
   readonly weeklyBlocking: boolean;
   readonly setWeeklyBlocking: (blocking: boolean) => void;
+  /** The welcome tour (TR3) is open or deciding: both rituals wait for it. */
+  readonly tourBlocking: boolean;
+  readonly setTourBlocking: (blocking: boolean) => void;
 };
 
 const PromptContext = createContext<PromptState>({
   enabled: false,
   weeklyBlocking: false,
   setWeeklyBlocking: () => undefined,
+  tourBlocking: false,
+  setTourBlocking: () => undefined,
 });
 
 /** Turns the rituals (daily intention, weekly review) on for everything inside it. */
 export function IntentionPromptProvider({ children }: { readonly children: ReactNode }) {
   const [weeklyBlocking, setWeeklyBlocking] = useState(false);
+  const [tourBlocking, setTourBlocking] = useState(false);
   const value = useMemo(
-    () => ({ enabled: true, weeklyBlocking, setWeeklyBlocking }),
-    [weeklyBlocking],
+    () => ({ enabled: true, weeklyBlocking, setWeeklyBlocking, tourBlocking, setTourBlocking }),
+    [weeklyBlocking, tourBlocking],
   );
   return <PromptContext value={value}>{children}</PromptContext>;
 }
@@ -71,7 +77,7 @@ function hoursLabel(hours: number): string {
 
 /** Shows the ritual once per user and local day, after sign-in, on any signed-in page. */
 export function DailyIntentionRitual() {
-  const { enabled, weeklyBlocking } = useContext(PromptContext);
+  const { enabled, weeklyBlocking, tourBlocking } = useContext(PromptContext);
   const { status, user } = useAuth();
   // Users this mounted shell has already asked (answered or skipped) during this visit.
   const [handled, setHandled] = useState<readonly string[]>([]);
@@ -89,6 +95,7 @@ export function DailyIntentionRitual() {
   const due =
     enabled &&
     !weeklyBlocking &&
+    !tourBlocking &&
     ready &&
     status === 'authenticated' &&
     user !== null &&

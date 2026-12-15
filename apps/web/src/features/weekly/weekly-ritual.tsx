@@ -35,7 +35,7 @@ const CONFIRM_FOR_MS = 1800;
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 export function WeeklyReviewRitual() {
-  const { enabled, setWeeklyBlocking } = usePromptState();
+  const { enabled, setWeeklyBlocking, tourBlocking } = usePromptState();
   const { status, user } = useAuth();
   const [{ week, tz }] = useState(() => currentWeek());
   const lastWeek = { from: addCalendarDays(week, -7), to: addCalendarDays(week, -1), tz };
@@ -78,7 +78,8 @@ export function WeeklyReviewRitual() {
     setWeeklyBlocking(blocking);
   }, [blocking, setWeeklyBlocking]);
 
-  const due = signedIn && (opened || (blocking && ready && history.isSuccess));
+  // The welcome tour (TR3) goes first; a review opened on demand never waits.
+  const due = signedIn && (opened || (blocking && ready && history.isSuccess && !tourBlocking));
 
   return (
     <AnimatePresence>
