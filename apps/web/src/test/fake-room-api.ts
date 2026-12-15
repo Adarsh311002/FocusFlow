@@ -77,6 +77,8 @@ const CODES = ['ABC234', 'DEF567', 'GHJ789', 'KMN234', 'PQR567'];
 export function createFakeRoomApi() {
   const rooms: FakeRoom[] = [];
   const tasks: Array<{ id: string; title: string }> = [];
+  // The task the signed-in user has made current (`GET /me` reports it).
+  let currentTaskId: string | null = null;
   // The signed-in user's side of room focus runs (Phase 8), shared by every room of the fake.
   const focus: {
     runId: string | null;
@@ -258,10 +260,17 @@ export function createFakeRoomApi() {
       return noContentResponse();
     }
     if (path === mePaths.self) {
-      return jsonResponse(200, { user: userBody });
+      return jsonResponse(200, { user: { ...userBody, currentTaskId } });
     }
     if (path === '/focus-sessions/current' && request.method === 'GET') {
       return jsonResponse(200, { session: focus.session ?? focus.other });
+    }
+    if (segments[0] === 'tasks' && segments[1] !== undefined && request.method === 'GET') {
+      const found = tasks.find((task) => task.id === segments[1]);
+      const at = new Date().toISOString();
+      return found === undefined
+        ? errorResponse(404, 'TASK_NOT_FOUND', 'Task not found.')
+        : jsonResponse(200, { task: { ...found, status: 'open', createdAt: at, updatedAt: at } });
     }
     if (segments[0] === 'tasks' && request.method === 'GET') {
       const now = new Date().toISOString();
@@ -388,6 +397,10 @@ export function createFakeRoomApi() {
       const task = { id: crypto.randomUUID(), title };
       tasks.push(task);
       return task;
+    },
+    /** Makes one of the added tasks the user's current task. */
+    setCurrentTask: (id: string | null) => {
+      currentTaskId = id;
     },
     focus,
     roomSession,

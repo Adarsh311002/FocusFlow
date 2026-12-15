@@ -182,6 +182,52 @@ describe('Focus together: the panel', () => {
   });
 });
 
+describe('Focus together: the current task is what joins', () => {
+  async function openWithCurrentTask() {
+    const world = prepareRooms();
+    const task = world.api.addTask('Draft the proposal');
+    world.api.setCurrentTask(task.id);
+    const room = world.api.addRoom({ hostId: GRACE_ID, code: 'ABC234' });
+    world.client.joinRoom.mockImplementation(() => Promise.resolve(joinOk(room, [ME])));
+    world.render(`/rooms/${room.id}`);
+    await screen.findByText('You are in the room.');
+    const select = await panel().findByLabelText<HTMLSelectElement>(
+      'Your task for this run (optional)',
+    );
+    await waitFor(() => {
+      expect(select.value).toBe(task.id);
+    });
+    return { world, task, select };
+  }
+
+  it('sends the task it shows as chosen, with the sharing box and an honest note', async () => {
+    const { world, task } = await openWithCurrentTask();
+    // What is shown selected is what is sent, and it says the room will see it.
+    expect(panel().getByLabelText('Show what I am working on to the room')).not.toBeNull();
+    expect(panel().getByText(/The room will see this task/)).not.toBeNull();
+    fireEvent.click(panel().getByRole('button', { name: 'Join focus' }));
+
+    expect(await panel().findByRole('button', { name: 'Leave focus' })).not.toBeNull();
+    expect(parsedBody(firstWrite(world))).toEqual({ taskId: task.id, shareIntention: true });
+  });
+
+  it('says only you see it once sharing is unticked', async () => {
+    await openWithCurrentTask();
+    fireEvent.click(panel().getByLabelText('Show what I am working on to the room'));
+    expect(panel().getByText(/Only you see your task/)).not.toBeNull();
+  });
+
+  it('sends no task (and no empty id) when "No task" is chosen on purpose', async () => {
+    const { world, select } = await openWithCurrentTask();
+    fireEvent.change(select, { target: { value: '' } });
+    expect(panel().queryByLabelText('Show what I am working on to the room')).toBeNull();
+    fireEvent.click(panel().getByRole('button', { name: 'Join focus' }));
+
+    expect(await panel().findByRole('button', { name: 'Leave focus' })).not.toBeNull();
+    expect(parsedBody(firstWrite(world))).toEqual({});
+  });
+});
+
 describe('Focus together: refusals', () => {
   it.each([
     [409, 'RUN_CHANGED', /run changed/],
