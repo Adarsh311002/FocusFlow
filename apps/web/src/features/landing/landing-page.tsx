@@ -29,6 +29,7 @@ import {
 import { ForestSoundToggle } from '../../ui/jungle/sound-toggle';
 import { useAuth } from '../auth/auth-context';
 import { LandingFooter, LandingNav } from './landing-chrome';
+import { Inside } from './landing-inside';
 import { InsightsShowcase, Manifesto, Marquee, Reveal, RoomsShowcase } from './landing-sections';
 import { Comparison, WhyStory } from './landing-story';
 
@@ -283,6 +284,7 @@ export function LandingPage() {
         <Comparison />
         <RoomsShowcase />
         <InsightsShowcase />
+        <Inside signedIn={signedIn} />
         <FinalCall signedIn={signedIn} />
       </main>
       <LandingFooter signedIn={signedIn} />

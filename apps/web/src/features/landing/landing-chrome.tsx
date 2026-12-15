@@ -12,6 +12,7 @@ const LINKS = [
   { href: '#why', label: 'Why Focus Flow' },
   { href: '#rooms', label: 'Rooms' },
   { href: '#insights', label: 'Insights' },
+  { href: '#inside', label: 'Features' },
 ] as const;
 
 /**
