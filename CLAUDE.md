@@ -377,6 +377,12 @@ Full text: `docs/decisions/decision-log.md`. Migration `0014`.
 - **DF5** Its own tab `/deep-focus` (the dashboard form links to it). Full-screen view (intention, timer, park a thought, one pause, 3 s hold to end, focus sounds: brown/pink/white noise, rain, waves, fireplace in any mix, last mix remembered on the device), 15 s settle-in breath, wake lock; pop-ups and rituals wait, the page behind is `inert`.
 - **DF6** Distractions on the ended notice and in history; insights `deepFocus { sessions, completed, broken, distractionFree, distractions, unbrokenRun }` on Review.
 
+### Welcome tour and getting started (TR1–TR5, approved 2026-12-07; technical defaults awaiting review)
+Full text: `docs/decisions/decision-log.md`. Web only, no API or schema change.
+- **TR1** A spotlight tour (loop, focus panel, Deep Focus, Rooms, Review, Goals, forest, account menu); Back/Next, arrows, Skip, Esc; seen/skipped remembered per user in `localStorage`. **TR2** Stops anchor on `data-tour` elements; hidden ones fall back to the account menu with a note.
+- **TR3** Opens by itself only for a brand-new user (unseen here, a year of insights with no session or streak), before the weekly review and the daily intention, which wait for it; never during Deep Focus. **TR4** Replay from the account menu or the checklist.
+- **TR5** "Getting started" dashboard checklist (tour, first session, check-in, goal, room, Deep Focus), from insights, rooms and goals (not the session history, W2); hidden when done or dismissed.
+
 ### AI features (AI1–AI8, approved 2026-11-26, Wave 5; technical defaults awaiting review)
 Full text: `docs/decisions/decision-log.md`. Migration `0013`.
 - **AI1** `services/ai` (uv, FastAPI, LangGraph generate → check → one retry, Pydantic, the official `anthropic` SDK) runs in Docker from `infra/compose.yaml`, internal only (`X-Internal-Token`). `AI_PROVIDER=mock` by default (no key, nothing sent); `anthropic` uses Claude (`claude-opus-5-5`, effort low, structured output, refusal fallbacks) with the owner's own key in `services/ai/.env`.
