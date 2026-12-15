@@ -204,9 +204,15 @@ afterEach(() => {
 afterAll(async () => {
   closeAllSockets();
   await io.close();
-  for (const connection of connections) {
-    connection.disconnect();
-  }
+  // quit() lets a publish the emitter has in flight (it is not awaited, W6) finish; a hard
+  // disconnect() rejects it, and under load that surfaced as an unhandled rejection.
+  await Promise.all(
+    connections.map((connection) =>
+      connection.quit().catch(() => {
+        connection.disconnect();
+      }),
+    ),
+  );
   await kit.stop();
 }, 60_000);
 

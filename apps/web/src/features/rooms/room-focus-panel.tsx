@@ -9,11 +9,14 @@ import {
   useLastEndedFocusSession,
 } from '../focus/focus-queries';
 import { formatClock, wholeMinutes } from '../focus/focus-time';
+import { SessionCheckIn } from '../focus/session-check-in';
 import { useRealtimeStatus } from '../realtime/realtime-provider';
 import { useTask, useTaskList } from '../tasks/task-queries';
+import { ParkedThoughts, ParkThought } from '../thoughts/thoughts';
 import { roomFocusErrorMessage } from './room-focus-messages';
 import { RoomFocusParticipants } from './room-focus-participants';
 import { useRoomFocusActions, useRoomFocusState } from './room-focus-queries';
+import { RoomLastRun } from './room-last-run';
 import { useRoomLive } from './room-live-store';
 import { PHASE_LABEL, remainingSecondsAt, STATUS_LABEL } from './timer-display';
 import { ConfirmGroup } from './timer-panel';
@@ -27,22 +30,15 @@ const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2';
 
 type InProgress = Extract<FocusSessionView, { status: 'in_progress' }>;
 
-/** The optional task of the person's own session, chosen from their open tasks. */
-function TaskPicker({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: string | null;
-  onChange: (taskId: string) => void;
-  disabled: boolean;
-}) {
+/**
+ * The person's open tasks to pick from: the first page, plus the current task when it is open
+ * but on a later page.
+ */
+function useTaskOptions(): TaskView[] {
   const { user } = useAuth();
   const currentTaskId = user?.currentTaskId ?? null;
   const openTasks = useTaskList('open');
   const currentTask = useTask(currentTaskId);
-
-  // The first page of open tasks, plus the current task when it is open but on a later page.
   const options: TaskView[] = openTasks.data?.pages.flatMap((page) => page.tasks) ?? [];
   const current = currentTask.data;
   if (
@@ -52,10 +48,27 @@ function TaskPicker({
   ) {
     options.unshift(current);
   }
-  // Preselecting the current task is a visible convenience; the server never infers it (E3).
-  const wanted = value ?? currentTaskId ?? '';
-  const selected = options.some((task) => task.id === wanted) ? wanted : '';
+  return options;
+}
 
+/**
+ * The optional task of the person's own session, chosen from their open tasks. What it shows
+ * is exactly what Join sends (`selected`; empty means no task).
+ */
+function TaskPicker({
+  options,
+  selected,
+  shared,
+  onChange,
+  disabled,
+}: {
+  options: readonly TaskView[];
+  selected: string;
+  /** The task title will be shown to the room (RI1). */
+  shared: boolean;
+  onChange: (taskId: string) => void;
+  disabled: boolean;
+}) {
   return (
     <div className="space-y-1">
       <label htmlFor="room-focus-task" className="block text-sm font-medium">
@@ -79,7 +92,9 @@ function TaskPicker({
         ))}
       </select>
       <p className="text-xs text-muted">
-        Only you see your task. The others see that you are focusing, not what on.
+        {shared
+          ? 'The room will see this task. Untick the box below to keep it to yourself.'
+          : 'Only you see your task. The others see that you are focusing, not what on.'}
       </p>
     </div>
   );
@@ -113,7 +128,17 @@ export function RoomFocusPanel({
   const lastEnded = useLastEndedFocusSession();
   const dismissEnded = useDismissLastEnded();
   const { nowMs } = useTimerClock();
+  // null = not touched yet, so the current task is preselected; '' = "No task" on purpose.
   const [taskChoice, setTaskChoice] = useState<string | null>(null);
+  const [shareIntention, setShareIntention] = useState(true);
+  const { user: me } = useAuth();
+  const taskOptions = useTaskOptions();
+  const preselected = taskOptions.some((task) => task.id === me?.currentTaskId)
+    ? (me?.currentTaskId ?? '')
+    : '';
+  const wantedTask = taskChoice ?? preselected;
+  // The task the person sees chosen is the task that is sent.
+  const chosenTaskId = taskOptions.some((task) => task.id === wantedTask) ? wantedTask : '';
   const [confirmingLeave, setConfirmingLeave] = useState(false);
 
   // The person's own in-progress session of this room: what `current` says once it has been
@@ -171,7 +196,7 @@ export function RoomFocusPanel({
 
   function submitJoin(): void {
     actions.clearError();
-    void actions.join(taskChoice === null ? null : (taskChoice as TaskId));
+    void actions.join(chosenTaskId === '' ? null : (chosenTaskId as TaskId), shareIntention);
   }
 
   const phaseLine =
@@ -251,7 +276,27 @@ export function RoomFocusPanel({
           }
         }}
       >
-        <TaskPicker value={taskChoice} onChange={setTaskChoice} disabled={busy} />
+        <TaskPicker
+          options={taskOptions}
+          selected={chosenTaskId}
+          shared={chosenTaskId !== '' && shareIntention}
+          onChange={setTaskChoice}
+          disabled={busy}
+        />
+        {chosenTaskId !== '' && (
+          // RI1: saying it out loud is the room's strongest pull; it stays the person's choice.
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={shareIntention}
+              disabled={busy}
+              onChange={(event) => {
+                setShareIntention(event.target.checked);
+              }}
+            />
+            Show what I am working on to the room
+          </label>
+        )}
         <button
           ref={joinRef}
           type="submit"
@@ -293,6 +338,8 @@ export function RoomFocusPanel({
 
       <div ref={rootRef} aria-busy={busy} className="space-y-3">
         {action}
+        {/* PT5: a stray thought during a room session is parked too. */}
+        {mySession !== null && <ParkThought sessionId={mySession.id} />}
         {busy && (
           <p role="status" className="text-sm text-muted">
             Sending to the server…
@@ -308,6 +355,8 @@ export function RoomFocusPanel({
       {outcome !== null && (
         <div role="status" className="space-y-2 rounded border border-line bg-surface p-3">
           <p className="text-sm">{focusOutcomeMessage(outcome)}</p>
+          <SessionCheckIn session={outcome} />
+          <ParkedThoughts sessionId={outcome.id} title="Parked during this session" />
           <button
             type="button"
             onClick={() => {
@@ -343,6 +392,14 @@ export function RoomFocusPanel({
         nowMs={nowMs}
         stale={!liveList}
       />
+      {liveList && (
+        <RoomLastRun
+          roomId={roomId}
+          selfId={currentUserId}
+          runId={live.focusRunId}
+          participants={live.participants}
+        />
+      )}
     </section>
   );
 }

@@ -14,7 +14,9 @@ import { RootLayout } from '../app/root-layout';
 import { AuthProvider, useAuth } from '../features/auth/auth-context';
 import { RequireAuth } from '../features/auth/require-auth';
 import { DashboardPage } from '../features/dashboard/dashboard-page';
+import { DeepFocusPage } from '../features/deep-focus/deep-focus-page';
 import { useFocusSessionEvents } from '../features/focus/focus-queries';
+import { IntentionPromptProvider } from '../features/intention/intention-ritual';
 import type { RealtimeClient } from '../features/realtime/realtime-client';
 import { RealtimeProvider } from '../features/realtime/realtime-provider';
 import { ReviewPage } from '../features/review/review-page';
@@ -93,10 +95,12 @@ export function createFocusWorld(options: { now?: (() => number) | undefined } =
  */
 export function renderFocusApp(
   options: {
-    initialPath?: '/dashboard' | '/review';
+    initialPath?: '/dashboard' | '/review' | '/deep-focus';
     strict?: boolean;
     /** A real realtime client over a fake socket, instead of the stub. */
     client?: RealtimeClient;
+    /** Mount the rituals and the welcome tour, as the real app does. */
+    prompts?: boolean;
   } = {},
 ) {
   const rootRoute = createRootRoute({ component: RootLayout });
@@ -118,13 +122,22 @@ export function renderFocusApp(
       </RequireAuth>
     ),
   });
+  const deepFocusRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/deep-focus',
+    component: () => (
+      <RequireAuth>
+        <DeepFocusPage />
+      </RequireAuth>
+    ),
+  });
   const loginRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/login',
     component: () => <p>{FOCUS_LOGIN_TEXT}</p>,
   });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([dashboardRoute, reviewRoute, loginRoute]),
+    routeTree: rootRoute.addChildren([dashboardRoute, reviewRoute, deepFocusRoute, loginRoute]),
     history: createMemoryHistory({ initialEntries: [options.initialPath ?? '/dashboard'] }),
   });
   const realtime = createStubRealtimeClient();
@@ -136,7 +149,13 @@ export function renderFocusApp(
         <RealtimeProvider client={options.client ?? realtime}>
           <FocusSessionEvents />
           <SessionHarness />
-          <RouterProvider router={router} />
+          {options.prompts === true ? (
+            <IntentionPromptProvider>
+              <RouterProvider router={router} />
+            </IntentionPromptProvider>
+          ) : (
+            <RouterProvider router={router} />
+          )}
         </RealtimeProvider>
       </AuthProvider>
     </QueryClientProvider>

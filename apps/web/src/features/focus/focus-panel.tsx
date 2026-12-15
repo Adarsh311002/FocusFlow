@@ -50,6 +50,7 @@ export function FocusPanel({ variant = 'card' }: { readonly variant?: 'card' | '
   return (
     <section
       aria-labelledby="focus-heading"
+      data-tour="focus"
       className={
         variant === 'card'
           ? 'space-y-6 rounded-[2rem] border border-line bg-surface p-6 shadow-card backdrop-blur-xl md:p-8'

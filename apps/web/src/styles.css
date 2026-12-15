@@ -35,16 +35,16 @@
   --ff-surface-strong: rgb(255 255 255 / 0.65);
   --ff-line: rgb(15 31 22 / 0.13);
   --ff-ink: #0f1f16;
-  --ff-muted: #4e5d50;
-  --ff-focus: #93732c;
+  --ff-muted: #46544a;
+  --ff-focus: #664e10;
   --ff-focus-ink: #f4f1e4;
   --ff-warm: #a8532a;
   --ff-violet: #3f6b45;
   --ff-danger: #a8342a;
   --ff-ok: #2f6b3a;
-  --ff-glow: 0 0 40px rgb(147 115 44 / 0.18);
+  --ff-glow: 0 0 40px rgb(102 78 16 / 0.18);
   --ff-shadow: 0 20px 60px rgb(15 31 22 / 0.14);
-  --ff-focus-ring: rgb(147 115 44 / 0.2);
+  --ff-focus-ring: rgb(102 78 16 / 0.2);
   --ff-moon: rgb(255 255 245 / 0.35);
   --ff-moon-core: rgb(255 255 250 / 0.3);
 }

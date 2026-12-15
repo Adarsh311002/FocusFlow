@@ -23,6 +23,10 @@ describe('loadConfig', () => {
       REDIS_URL: baseEnv.REDIS_URL,
       REDIS_KEY_PREFIX: 'ff:',
       SHUTDOWN_TIMEOUT_MS: 10_000,
+      DATABASE_POOL_MAX: 20,
+      DATABASE_CONNECT_TIMEOUT_MS: 5_000,
+      WEB_ORIGINS: [],
+      TRUST_PROXY_HOPS: 1,
       JWT_ACCESS_SECRETS: [{ kid: 'k1', secret: '0123456789abcdef0123456789abcdef' }],
       JWT_ISSUER: 'focus-flow',
       JWT_AUDIENCE: 'focus-flow',
@@ -37,8 +41,12 @@ describe('loadConfig', () => {
       RECONCILER_INTERVAL_MS: 30_000,
       FOCUS_GRACE_MS: 60_000,
       HTTP_RATE_LIMIT: 'on',
+      SOCKET_MAX_PER_USER: 20,
       KNOCK_TTL_MS: 120_000,
       ROOM_MAX_PRESENT: 50,
+      AI_SERVICE_URL: 'http://127.0.0.1:8000',
+      AI_INTERNAL_TOKEN: 'local-dev-internal-token-change-me',
+      AI_REQUEST_TIMEOUT_MS: 60_000,
     });
   });
 
@@ -92,10 +100,19 @@ describe('loadConfig', () => {
     });
   });
 
+  it('refuses the development AI token in production', () => {
+    expect(() => loadConfig({ ...baseEnv, APP_ENV: 'production' })).toThrow(/AI_INTERNAL_TOKEN/);
+    expect(
+      loadConfig({ ...baseEnv, APP_ENV: 'production', AI_INTERNAL_TOKEN: 'a-real-secret-for-prod' })
+        .AI_INTERNAL_TOKEN,
+    ).toBe('a-real-secret-for-prod');
+  });
+
   it('keeps explicitly provided values', () => {
     const config = loadConfig({
       ...baseEnv,
       APP_ENV: 'production',
+      AI_INTERNAL_TOKEN: 'a-real-secret-for-prod',
       HOST: '0.0.0.0',
       PORT: '8080',
       LOG_LEVEL: 'debug',
@@ -119,6 +136,33 @@ describe('loadConfig', () => {
     expect(config.ACCESS_TOKEN_TTL_SECONDS).toBe(300);
     expect(config.REFRESH_TOKEN_TTL_SECONDS).toBe(86_400);
     expect(config.REFRESH_OVERLAP_SECONDS).toBe(5);
+  });
+
+  it('reads and bounds the database pool settings', () => {
+    const config = loadConfig({
+      ...baseEnv,
+      DATABASE_POOL_MAX: '35',
+      DATABASE_CONNECT_TIMEOUT_MS: '8000',
+    });
+    expect(config.DATABASE_POOL_MAX).toBe(35);
+    expect(config.DATABASE_CONNECT_TIMEOUT_MS).toBe(8_000);
+    expect(() => loadConfig({ ...baseEnv, DATABASE_POOL_MAX: '0' })).toThrow(/DATABASE_POOL_MAX/);
+    expect(() => loadConfig({ ...baseEnv, DATABASE_POOL_MAX: '500' })).toThrow(/DATABASE_POOL_MAX/);
+    expect(() => loadConfig({ ...baseEnv, DATABASE_CONNECT_TIMEOUT_MS: '50' })).toThrow(
+      /DATABASE_CONNECT_TIMEOUT_MS/,
+    );
+  });
+
+  it('reads the hosted web origins as bare origins and bounds the proxy count', () => {
+    const config = loadConfig({
+      ...baseEnv,
+      WEB_ORIGINS: 'https://app.example.com/, https://preview.example.com',
+      TRUST_PROXY_HOPS: '2',
+    });
+    expect(config.WEB_ORIGINS).toEqual(['https://app.example.com', 'https://preview.example.com']);
+    expect(config.TRUST_PROXY_HOPS).toBe(2);
+    expect(() => loadConfig({ ...baseEnv, WEB_ORIGINS: '*' })).toThrow(/WEB_ORIGINS/);
+    expect(() => loadConfig({ ...baseEnv, TRUST_PROXY_HOPS: '0' })).toThrow(/TRUST_PROXY_HOPS/);
   });
 
   it('reads the room limits', () => {

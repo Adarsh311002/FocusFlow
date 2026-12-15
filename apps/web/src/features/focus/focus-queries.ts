@@ -15,12 +15,15 @@ import {
 import { useCallback, useEffect, useRef } from 'react';
 
 import { useAuth } from '../auth/auth-context';
+import { claimDeepFocus } from '../deep-focus/browser';
 import { useRealtimeClient, useRealtimeStatus } from '../realtime/realtime-provider';
 import { listFocusSessions } from '../review/review-client';
 import { focusSessionKeys } from '../review/review-queries';
 import {
+  breakFocusSession,
   getCurrentFocusSession,
   pauseFocusSession,
+  recordFocusDistraction,
   resumeFocusSession,
   sessionInProgressFrom,
   startFocusSession,
@@ -226,6 +229,25 @@ export function useLastEndedFocusSession(): FocusSessionView | null {
   return data ?? null;
 }
 
+/**
+ * Replaces the remembered ended session with a newer view of the SAME session (a check-in
+ * answer), so the notice shows it. A different or no remembered session is left alone.
+ */
+export function useReplaceLastEnded(): (session: FocusSessionView) => void {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const userId = user?.id ?? NO_USER;
+  return useCallback(
+    (session: FocusSessionView) => {
+      const shown = queryClient.getQueryData<FocusSessionView | null>(lastEndedKey(userId));
+      if (shown?.id === session.id) {
+        queryClient.setQueryData(lastEndedKey(userId), session);
+      }
+    },
+    [queryClient, userId],
+  );
+}
+
 export function useDismissLastEnded(): () => void {
   const queryClient = useQueryClient();
   const userId = useUserId();
@@ -248,6 +270,8 @@ function useFocusMutation<TVariables>(
   key: (variables: TVariables) => string,
   /** Only a start may put a session into an empty cache; the others update the one held. */
   creates = false,
+  /** Runs first when the server's answer arrives, even if the caller has unmounted. */
+  onAnswered?: (session: FocusSessionView) => void,
 ) {
   const queryClient = useQueryClient();
   const userId = useUserId();
@@ -278,6 +302,7 @@ function useFocusMutation<TVariables>(
       if (latestUserId.current !== userId) {
         return;
       }
+      onAnswered?.(session);
       // A slow response must not overwrite what a refetch or an event already settled.
       await queryClient.cancelQueries({ queryKey: focusCurrentKey(userId) });
       writeCurrent(queryClient, userId, session, creates);
@@ -370,8 +395,17 @@ export function useStartFocusSession() {
         return existing;
       }
     },
-    (request) => `${String(request.plannedSeconds)}:${request.taskId ?? ''}`,
+    (request) =>
+      `${String(request.plannedSeconds)}:${request.taskId ?? ''}:${request.deepFocus === true ? 'deep' : ''}`,
     true,
+    // DF2: the tab that started a Deep Focus session watches it. Done here, not in the start
+    // form's own callback: the form unmounts as soon as the session appears, and TanStack
+    // Query drops a per-call callback of an unmounted caller.
+    (session) => {
+      if (session.status === 'in_progress' && session.deepFocus !== undefined) {
+        claimDeepFocus(session.id);
+      }
+    },
   );
 }
 
@@ -392,6 +426,22 @@ export function useResumeFocusSession() {
 export function useStopFocusSession() {
   return useFocusMutation(
     (id: FocusSessionId) => stopFocusSession(id),
+    (id) => id,
+  );
+}
+
+/** DF2: ends a Deep Focus session the user left for longer than the warning. */
+export function useBreakFocusSession() {
+  return useFocusMutation(
+    (id: FocusSessionId) => breakFocusSession(id),
+    (id) => id,
+  );
+}
+
+/** DF3: counts one return within the warning. */
+export function useRecordFocusDistraction() {
+  return useFocusMutation(
+    (id: FocusSessionId) => recordFocusDistraction(id),
     (id) => id,
   );
 }

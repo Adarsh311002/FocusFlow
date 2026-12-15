@@ -6,9 +6,13 @@ import { ButterflyArt, Critter, FrogArt, MonkeyArt } from '../../ui/jungle/critt
 import { useAuth } from '../auth/auth-context';
 import { FocusPanel } from '../focus/focus-panel';
 import { useCachedCurrentFocusSession } from '../focus/focus-queries';
+import { ForestCard } from '../forest/forest-card';
 import { ConnectionStatus } from '../realtime/connection-status';
 import { CurrentTask } from '../tasks/current-task';
 import { TasksPanel } from '../tasks/tasks-panel';
+import { ParkedThoughts } from '../thoughts/thoughts';
+import { GettingStarted } from '../tour/getting-started';
+import { WeeklyTopThree } from '../weekly/weekly-top-three';
 import { TodayStrip } from './today-strip';
 import { WeekOverview } from './week-overview';
 
@@ -153,15 +157,23 @@ export function DashboardPage() {
           <Block index={1}>
             <Clearing />
           </Block>
+          <Block index={2} className="empty:hidden">
+            <GettingStarted />
+          </Block>
           <Block index={2}>
             <TodayStrip />
           </Block>
           <div className="grid items-start gap-10 lg:grid-cols-12">
             <Block index={3} className="lg:col-span-7">
-              <TasksPanel />
+              <div className="space-y-8">
+                <ForestCard />
+                <WeeklyTopThree />
+                <TasksPanel />
+                <ParkedThoughts />
+              </div>
             </Block>
             <Block index={4} className="lg:col-span-5">
-              <WeekOverview showStats={false} />
+              <WeekOverview />
             </Block>
           </div>
         </>
