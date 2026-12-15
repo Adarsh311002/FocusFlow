@@ -360,7 +360,7 @@ export function InsightsPanel() {
         <>
           <Rhythm data={insights.data} />
           <div className="grid gap-10 border-t border-line pt-8 lg:grid-cols-[1.6fr_1fr]">
-            <div className="space-y-10">
+            <div className="min-w-0 space-y-10">
               <Heatmap cells={insights.data.heatmap} />
               <DeepestHours quality={insights.data.quality} />
               <DeepFocusStats deep={insights.data.deepFocus} />
