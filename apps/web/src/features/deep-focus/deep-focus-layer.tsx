@@ -220,6 +220,9 @@ function useLeaveGuard(
   return { state: active ? state : initialLeaveGuard, nowMs };
 }
 
+/** How many Deep Focus screens are mounted right now (one, or none). */
+let liveScreens = 0;
+
 export function DeepFocusScreen({ session }: { readonly session: InProgress }) {
   const serverNowMs = useServerNowMs();
   const pause = usePauseFocusSession();
@@ -251,13 +254,20 @@ export function DeepFocusScreen({ session }: { readonly session: InProgress }) {
 
   // Keep the screen on while it is shown; leave full screen and the sound when it ends.
   useEffect(() => keepScreenAwake(), []);
-  useEffect(
-    () => () => {
-      exitFullscreen();
-      stopAllSounds();
-    },
-    [],
-  );
+  useEffect(() => {
+    liveScreens += 1;
+    return () => {
+      liveScreens -= 1;
+      // A remount (React's development double mount, a keyed re-render) must not end the
+      // sound or leave full screen: only a screen that stays gone does.
+      setTimeout(() => {
+        if (liveScreens === 0) {
+          exitFullscreen();
+          stopAllSounds();
+        }
+      }, 0);
+    };
+  }, []);
 
   const pauseNowMs = usePauseClock(paused);
   const pauseStartedAt = pauseStartOf(session.id, paused);

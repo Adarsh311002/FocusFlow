@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { buttonClass, INPUT_CLASS } from '../../ui/primitives';
 import { useAuth } from '../auth/auth-context';
-import { claimDeepFocus, enterFullscreen, exitFullscreen } from '../deep-focus/browser';
+import { enterFullscreen, exitFullscreen } from '../deep-focus/browser';
 import { SettleIn } from '../deep-focus/settle-in';
 import { SoundPicker } from '../deep-focus/sound-picker';
 import { stopAllSounds } from '../deep-focus/sounds';
@@ -131,13 +131,8 @@ export function StartSessionForm({ deep = false }: { readonly deep?: boolean }) 
   function startDeep(request: StartFocusSessionRequest): void {
     setSettling(null);
     startingDeep.current = true;
+    // The tab that starts it watches it: useStartFocusSession claims it (DF2).
     start.mutate(request, {
-      onSuccess: (session) => {
-        // This tab watches the session (another tab of the app would be hidden).
-        if (session.deepFocus !== undefined) {
-          claimDeepFocus(session.id);
-        }
-      },
       onError: () => {
         startingDeep.current = false;
         exitFullscreen();

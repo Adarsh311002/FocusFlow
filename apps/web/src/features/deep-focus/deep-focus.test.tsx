@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as TimeSync from '../../lib/time-sync';
@@ -15,7 +15,7 @@ import { resetPendingRefresh } from '../auth/auth-client';
 import { clearAccessToken } from '../auth/token-store';
 import { claimDeepFocus } from './browser';
 import { initialLeaveGuard, secondsLeft, stepLeaveGuard } from './leave-guard';
-import { playingSounds, stopAllSounds } from './sounds';
+import { playingSounds, playSounds, stopAllSounds } from './sounds';
 
 // Deep Focus (DF1–DF5) in the app: the start, the settle-in breath, the full-screen view,
 // the leave rule, the one pause and the hold to end. jsdom has no full screen, so "here"
@@ -40,6 +40,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Unmount while the timers are still faked, so the screen's own cleanup timer cannot fire
+  // later, inside the next test.
+  cleanup();
+  vi.runOnlyPendingTimers();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -132,6 +136,37 @@ describe('Deep Focus', () => {
     const dialog = deepScreen();
     expect(dialog).not.toBeNull();
     expect(within(dialog as HTMLElement).getByText('No distractions so far')).not.toBeNull();
+  });
+
+  it('watches the session in the tab that started it, even though the form has unmounted', async () => {
+    const world = startFocusWorld();
+    renderFocusApp({ initialPath: '/deep-focus' });
+    await boot();
+    // The re-read after the start is slow: the form is gone before it finishes, and with it
+    // any callback passed to the start call itself.
+    const release = world.hold(
+      (request) => request.method === 'GET' && pathOf(request) === '/focus-sessions/current',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start Deep Focus' }));
+    await settle(15_800);
+    expect(deepScreen()).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continue here' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Hold to end' })).not.toBeNull();
+    release();
+    await settle(300);
+    expect(screen.queryByRole('button', { name: 'Continue here' })).toBeNull();
+  });
+
+  it('keeps the chosen sounds when React mounts the screen twice (development)', async () => {
+    const world = startFocusWorld();
+    seedDeep(world);
+    playSounds(['rain', 'fire']);
+    renderFocusApp({ strict: true });
+    await boot();
+    await settle(2_000);
+
+    expect(deepScreen()).not.toBeNull();
+    expect(playingSounds()).toEqual(['rain', 'fire']);
   });
 
   it('plays several chosen sounds together and carries them into the session', async () => {

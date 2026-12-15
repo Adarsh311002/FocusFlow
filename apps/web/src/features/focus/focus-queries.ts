@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useRef } from 'react';
 
 import { useAuth } from '../auth/auth-context';
+import { claimDeepFocus } from '../deep-focus/browser';
 import { useRealtimeClient, useRealtimeStatus } from '../realtime/realtime-provider';
 import { listFocusSessions } from '../review/review-client';
 import { focusSessionKeys } from '../review/review-queries';
@@ -269,6 +270,8 @@ function useFocusMutation<TVariables>(
   key: (variables: TVariables) => string,
   /** Only a start may put a session into an empty cache; the others update the one held. */
   creates = false,
+  /** Runs first when the server's answer arrives, even if the caller has unmounted. */
+  onAnswered?: (session: FocusSessionView) => void,
 ) {
   const queryClient = useQueryClient();
   const userId = useUserId();
@@ -299,6 +302,7 @@ function useFocusMutation<TVariables>(
       if (latestUserId.current !== userId) {
         return;
       }
+      onAnswered?.(session);
       // A slow response must not overwrite what a refetch or an event already settled.
       await queryClient.cancelQueries({ queryKey: focusCurrentKey(userId) });
       writeCurrent(queryClient, userId, session, creates);
@@ -394,6 +398,14 @@ export function useStartFocusSession() {
     (request) =>
       `${String(request.plannedSeconds)}:${request.taskId ?? ''}:${request.deepFocus === true ? 'deep' : ''}`,
     true,
+    // DF2: the tab that started a Deep Focus session watches it. Done here, not in the start
+    // form's own callback: the form unmounts as soon as the session appears, and TanStack
+    // Query drops a per-call callback of an unmounted caller.
+    (session) => {
+      if (session.status === 'in_progress' && session.deepFocus !== undefined) {
+        claimDeepFocus(session.id);
+      }
+    },
   );
 }
 
