@@ -77,12 +77,18 @@ export async function signUp(
 }
 
 /**
- * A new user meets the full-screen daily intention ritual (IN3) right after signing up. The
+ * A new user meets the welcome tour (TR3) and then the full-screen daily intention ritual
+ * (IN3) right after signing up. The
  * room suites are not about it, so each person answers "Not today", exactly as a user would;
  * the choice is remembered in this context's localStorage, so later tabs and reloads of the
  * same person are not asked again that day.
  */
 async function skipDailyIntention(page: Page): Promise<void> {
+  // A brand-new user is welcomed with the tour first (TR3); it holds the rituals back.
+  const tour = page.getByRole('dialog', { name: 'Welcome to Focus Flow' });
+  await expect(tour).toBeVisible();
+  await tour.getByRole('button', { name: 'Skip tour' }).click();
+  await expect(tour).toBeHidden();
   const ritual = page.getByRole('dialog', { name: /What would make today/u });
   await expect(ritual).toBeVisible();
   await ritual.getByRole('button', { name: 'Not today', exact: true }).click();

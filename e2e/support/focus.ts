@@ -41,13 +41,22 @@ export async function expectParticipants(
 export const participantRow = (page: Page, person: Person): Locator =>
   participantList(page).getByRole('listitem').filter({ hasText: person.name });
 
-/** Opts in from the room page. `taskTitle` picks one of the person's own open tasks. */
-export async function optIn(person: Person, options: { taskTitle?: string } = {}): Promise<void> {
+/**
+ * Opts in from the room page. `taskTitle` picks one of the person's own open tasks; a chosen
+ * task is shown to the room unless `keepPrivate` unticks the sharing box (RI1).
+ */
+export async function optIn(
+  person: Person,
+  options: { taskTitle?: string; keepPrivate?: boolean } = {},
+): Promise<void> {
   const panel = focusPanel(person.page);
   if (options.taskTitle !== undefined) {
     await panel.getByLabel('Your task for this run (optional)').selectOption({
       label: options.taskTitle,
     });
+    if (options.keepPrivate === true) {
+      await panel.getByLabel('Show what I am working on to the room').uncheck();
+    }
   }
   const join = panel.getByRole('button', { name: 'Join focus' });
   await expect(join).toBeEnabled();

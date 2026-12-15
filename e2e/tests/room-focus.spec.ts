@@ -97,10 +97,10 @@ test('journey: presence alone records nothing; two people opt in (one with a per
     await expectHistoryCount(host, 0);
     await expectHistoryCount(guest, 0);
 
-    // Opt in: the host without a task, the guest with a personal one. Both lists agree, and the
-    // host sees that the guest is focusing, not what on (RF14).
+    // Opt in: the host without a task, the guest with a personal one kept private. Both lists
+    // agree, and the host sees that the guest is focusing, not what on (RF14).
     await optIn(host);
-    await optIn(guest, { taskTitle: guestTask });
+    await optIn(guest, { taskTitle: guestTask, keepPrivate: true });
     for (const viewer of [host, guest]) {
       await expectParticipants(viewer.page, [host, guest]);
     }
@@ -321,7 +321,7 @@ test('unauthorized and invalid focus participation is refused over crafted REST 
     await drifter.page.getByRole('button', { name: 'Leave room' }).click();
     await expect(drifter.page).toHaveURL(/\/rooms$/);
 
-    await optIn(host, { taskTitle: hostTask });
+    await optIn(host, { taskTitle: hostTask, keepPrivate: true });
     await expectParticipants(guest.page, [host]);
 
     // A non-member cannot read or change anything, and the answer reveals nothing (M4).
