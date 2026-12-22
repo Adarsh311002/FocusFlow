@@ -26,23 +26,33 @@ export type ConnectionGuardDeps = {
   /** S1 is skipped when off (tests and the e2e stack, like HTTP_RATE_LIMIT). */
   readonly rateLimitEnabled: boolean;
   readonly maxSocketsPerUser: number;
-  /** Behind one reverse proxy (production): the client is the last X-Forwarded-For entry. */
-  readonly behindProxy: boolean;
+  /**
+   * Reverse proxies in front of the API (production: TRUST_PROXY_HOPS; 0 = none). Railway's
+   * edge forwards "visitor, edge", so with 2 hops the visitor is the second-to-last entry.
+   */
+  readonly proxyHops: number;
 };
 
 type Next = (error?: ExtendedError) => void;
 
-/** The address that connected, read the same way Express reads it with `trust proxy` 1. */
+/**
+ * The address that connected, read the same way Express reads it with `trust proxy` = hops:
+ * the entry `hops` places from the right of X-Forwarded-For, or the leftmost when the header
+ * is shorter. Live sockets go straight to the API, never through Vercel's rewrite.
+ */
 export const clientAddressOf = (
   handshake: { readonly address: string; readonly headers: Record<string, unknown> },
-  behindProxy: boolean,
+  proxyHops: number,
 ): string => {
   const forwarded = handshake.headers['x-forwarded-for'];
-  if (behindProxy && typeof forwarded === 'string' && forwarded.trim() !== '') {
-    const hops = forwarded.split(',').map((hop) => hop.trim());
-    const last = hops[hops.length - 1];
-    if (last !== undefined && last !== '') {
-      return last;
+  if (proxyHops > 0 && typeof forwarded === 'string') {
+    const entries = forwarded
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry !== '');
+    const chosen = entries[Math.max(0, entries.length - proxyHops)];
+    if (chosen !== undefined) {
+      return chosen;
     }
   }
   return handshake.address;
@@ -56,7 +66,7 @@ export const createConnectRateGuard =
       next();
       return;
     }
-    const address = clientAddressOf(socket.handshake, deps.behindProxy);
+    const address = clientAddressOf(socket.handshake, deps.proxyHops);
     deps.limiter.consume(SOCKET_CONNECT_RATE, address).then(
       (allowed) => {
         next(allowed ? undefined : refuseConnection('RATE_LIMITED'));
