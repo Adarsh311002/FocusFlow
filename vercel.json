@@ -7,7 +7,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://REPLACE-WITH-YOUR-API-ADDRESS/api/:path*"
+      "destination": "https://api-production-7b59edf4.up.railway.app/api/:path*"
     },
     {
       "source": "/(.*)",
