@@ -35,6 +35,7 @@ first.
    | `JWT_ACCESS_SECRETS` | `k1:` followed by a new random secret |
    | `AI_INTERNAL_TOKEN` | another new random secret |
    | `TRUST_PROXY_HOPS` | `2` |
+   | `TRUSTED_PROXY_SECRET` | another new random secret; the same value goes into Vercel's `FF_PROXY_SECRET` |
 
    A random secret, in PowerShell:
 
@@ -42,8 +43,10 @@ first.
    $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
    ```
 
-4. In the service settings: pre-deploy command `node_modules/.bin/tsx src/db/migrate.ts`,
-   health check path `/api/v1/readyz`, one replica, and generate a public domain.
+4. In the service settings: Dockerfile path `apps/api/Dockerfile`, pre-deploy command
+   `node_modules/.bin/tsx src/db/migrate.ts`, health check path `/api/v1/readyz`, one replica,
+   and generate a public domain. Keep these in the service settings: Railway no longer lets new
+   services opt in to a `railway.json` file.
 5. Deploy, then open `https://<api-domain>/api/v1/readyz`. It should say `ready`.
 
 If the logs say Redis cannot be found, add `?family=0` to the end of `REDIS_URL`.
@@ -59,6 +62,7 @@ If the logs say Redis cannot be found, add `?family=0` to the end of `REDIS_URL`
    | --- | --- |
    | `VITE_SOCKET_URL` | `https://<api-domain>` |
    | `ENABLE_EXPERIMENTAL_COREPACK` | `1` (so the pinned pnpm version is used) |
+   | `FF_PROXY_SECRET` | the API's `TRUSTED_PROXY_SECRET` (the `/api` rewrite sends it as `x-ff-proxy-secret`) |
 
 4. Deploy and note the web address.
 
@@ -77,9 +81,11 @@ Back on Railway add `WEB_ORIGINS` = `https://<your-web-address>` and redeploy.
 
 - **Previews:** Vercel preview addresses are not in `WEB_ORIGINS`, so live features do not
   work on them, and they talk to the production API.
-- **Visitor addresses:** `TRUST_PROXY_HOPS=2` has not been verified on these two hosts. If
-  many people get "too many attempts" together, the count is wrong. Someone calling the API
-  address directly can also disguise their address from the rate limiter.
+- **Visitor addresses** (checked on both hosts): requests through Vercel's rewrite are counted
+  by the visitor address Vercel forwards, believed only with the shared secret; requests and live
+  connections straight to Railway are counted by the address Railway forwards (2 hops). If the two
+  secrets differ, every visitor through Vercel shares one count and many people may get "too many
+  attempts" together.
 - **AI:** the AI service is not deployed, so "Help me start" and the weekly reflection report
   that they are unavailable. To add it, deploy `services/ai` as a second private Railway
   service with the same `AI_INTERNAL_TOKEN`, and set `AI_SERVICE_URL` on the API.

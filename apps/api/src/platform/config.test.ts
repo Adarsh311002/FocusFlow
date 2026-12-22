@@ -165,6 +165,20 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...baseEnv, TRUST_PROXY_HOPS: '0' })).toThrow(/TRUST_PROXY_HOPS/);
   });
 
+  it('reads the trusted proxy secret, unset when empty, refusing short ones', () => {
+    expect(loadConfig(baseEnv).TRUSTED_PROXY_SECRET).toBeUndefined();
+    expect(
+      loadConfig({ ...baseEnv, TRUSTED_PROXY_SECRET: '' }).TRUSTED_PROXY_SECRET,
+    ).toBeUndefined();
+    const secret = 'x'.repeat(32);
+    expect(loadConfig({ ...baseEnv, TRUSTED_PROXY_SECRET: secret }).TRUSTED_PROXY_SECRET).toBe(
+      secret,
+    );
+    expect(() => loadConfig({ ...baseEnv, TRUSTED_PROXY_SECRET: 'short' })).toThrow(
+      /TRUSTED_PROXY_SECRET/,
+    );
+  });
+
   it('reads the room limits', () => {
     const config = loadConfig({ ...baseEnv, KNOCK_TTL_MS: '5000', ROOM_MAX_PRESENT: '3' });
 

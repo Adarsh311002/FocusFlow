@@ -16,7 +16,8 @@ import { AppError } from './errors.js';
 //  - A refused request answers `429 RATE_LIMITED` with a `Retry-After` header.
 //  - Credential routes and per-user abuse limits fail CLOSED (503) when Redis cannot count;
 //    the broad per-address limit fails OPEN (logged), so a Redis blip does not take the API down.
-//  - `req.ip` honours `trust proxy` (set in production), so it is the real client behind Nginx.
+//  - The client address comes from `client-address.ts`: `req.ip` (which honours `trust proxy`),
+//    or the visitor Vercel names when the request proves it came through Vercel's rewrite.
 
 export type RateLimitMode = 'open' | 'closed';
 
@@ -34,14 +35,17 @@ export type HttpRateLimits = {
   ) => Promise<void>;
 };
 
-const clientAddress = (req: Request): string => req.ip ?? req.socket.remoteAddress ?? 'unknown';
+const plainAddress = (req: Request): string => req.ip ?? req.socket.remoteAddress ?? 'unknown';
 
 export const createHttpRateLimits = (deps: {
   readonly limiter: RateLimiter;
   readonly logger: Logger;
   readonly enabled: boolean;
+  /** Defaults to `req.ip`. */
+  readonly clientAddress?: (req: Request) => string;
 }): HttpRateLimits => {
   const { limiter, logger, enabled } = deps;
+  const clientAddress = deps.clientAddress ?? plainAddress;
 
   const enforce = async (
     rule: RateRule,

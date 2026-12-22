@@ -35,6 +35,7 @@ import { createUsersRouter } from '../../modules/users/http.js';
 import { createWeeklyPrioritiesRouter } from '../../modules/weekly-priorities/http.js';
 import type { AppConfig } from '../config.js';
 import { getRequestId } from '../request-context.js';
+import { createClientAddress } from './client-address.js';
 import { createErrorHandler, notFoundHandler } from './errors.js';
 import { createHttpRateLimits } from './rate-limit.js';
 import { requestIdMiddleware } from './request-id.js';
@@ -71,6 +72,7 @@ export const createApp = ({
     limiter: roomFocusLimiter,
     logger,
     enabled: config.HTTP_RATE_LIMIT === 'on',
+    clientAddress: createClientAddress(config.TRUSTED_PROXY_SECRET),
   });
   const app = express();
 

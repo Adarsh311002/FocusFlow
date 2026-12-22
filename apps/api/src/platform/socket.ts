@@ -72,7 +72,7 @@ export const createSocketServer = ({
     logger,
     rateLimitEnabled: config.HTTP_RATE_LIMIT === 'on',
     maxSocketsPerUser: config.SOCKET_MAX_PER_USER,
-    behindProxy: config.APP_ENV === 'production',
+    proxyHops: config.APP_ENV === 'production' ? config.TRUST_PROXY_HOPS : 0,
   };
   // S1, then the token (R3), then S2: a flood is refused before any token is verified.
   io.use(createConnectRateGuard(guards));

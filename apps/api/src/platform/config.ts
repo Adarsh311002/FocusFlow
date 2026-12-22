@@ -94,6 +94,12 @@ const configSchema = z
       )
       .pipe(z.array(z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin))),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
+    // Shared with the Vercel rewrite, which sends it as `x-ff-proxy-secret`; only then is the
+    // visitor address Vercel forwards believed (client-address.ts). Unset = never believed.
+    TRUSTED_PROXY_SECRET: z.preprocess(
+      (raw) => (raw === '' ? undefined : raw),
+      z.string().min(32).optional(),
+    ),
 
     // Auth (Phase 1, docs/architecture/auth.md).
     JWT_ACCESS_SECRETS: jwtAccessSecretsSchema,

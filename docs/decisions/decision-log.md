@@ -749,7 +749,7 @@ Found by walking every page, the API and the full test suites; report in `docs/q
 The owner asked for a deployment on Vercel. Steps in `docs/deployment/vercel.md`; the rest of Phase 9 stays paused.
 - **DP1 Layout.** Static web app on Vercel (`vercel.json`, `/api` rewritten to the API, so the refresh cookie stays same-origin); API with workers (`ROLE=all`, `apps/api/Dockerfile`), PostgreSQL and Redis on Railway. Migrations run as a pre-deploy step (I6).
 - **DP2 Live connection.** A hosted build sets `VITE_SOCKET_URL` and Socket.IO connects straight to the API; `WEB_ORIGINS` allows that origin (empty = same origin only). The handshake still authenticates with the access token.
-- **DP3 Proxies.** `TRUST_PROXY_HOPS` (default 1) is the number of proxies in front of HTTP requests; 2 behind Vercel and Railway, unverified on the real hosts.
+- **DP3 Proxies (verified on the real hosts 2026-12-22).** `TRUST_PROXY_HOPS` (default 1) is the number of proxies in front of the API. Railway replaces any caller-sent `X-Forwarded-For` with "visitor, edge", so 2 is right for requests straight to Railway, HTTP and live sockets alike (the socket guard now reads the same hop as Express). Through Vercel's `/api` rewrite `req.ip` is Vercel's server, shared by every visitor; Vercel puts the visitor in `x-vercel-forwarded-for` and overwrites a forged one, but a direct caller can send that header too. So Vercel's rewrite adds `x-ff-proxy-secret` (from the Vercel variable `FF_PROXY_SECRET`), and the API believes `x-vercel-forwarded-for` for rate limiting only when that header matches `TRUSTED_PROXY_SECRET` (timing-safe; unset = never). The routes form of `vercel.json` is used because only it supports request-header transforms.
 
 ## Accepted architecture direction
 
