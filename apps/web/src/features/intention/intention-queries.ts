@@ -12,7 +12,7 @@ import { authedApiRequest } from '../auth/auth-client';
 import { useAuth } from '../auth/auth-context';
 import { focusSessionKeys } from '../review/review-queries';
 import { taskKeys } from '../tasks/task-queries';
-import { createTask, setCurrentTask } from '../tasks/tasks-client';
+import { createTask, listTasks, setCurrentTask } from '../tasks/tasks-client';
 
 /* Intention: before focusing, the user names what they mean to finish. An intention is
    stored as a task (so it lives with the user's todos, shows on the dashboard sign and in
@@ -36,9 +36,31 @@ export function dailyGoalOf(user: UserView | null): number {
   return user?.dailyGoalSeconds ?? DAILY_GOAL_SECONDS.default;
 }
 
+/** How two titles are compared: case, surrounding and repeated spaces do not matter. */
+export function sameTitle(a: string, b: string): boolean {
+  const normalise = (title: string): string => title.trim().replace(/\s+/g, ' ').toLowerCase();
+  return normalise(a) === normalise(b);
+}
+
 /**
- * Turns an intention into a task and makes it the current task. Returns the task, so a
- * caller can start a session on it. The task lists and the user are refreshed afterwards.
+ * An open task already named like the intention (among the newest 100), so typing the
+ * same intention again, on another day or after a reload, reuses it instead of adding a
+ * duplicate to the user's list. Best effort: when the list cannot be read, a new task is
+ * created as before.
+ */
+async function findOpenTask(title: string): Promise<TaskView | null> {
+  try {
+    const { tasks } = await listTasks({ status: 'open', limit: 100 });
+    return tasks.find((task) => sameTitle(task.title, title)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Turns an intention into a task (or reuses an open task of the same name) and makes it
+ * the current task. Returns the task, so a caller can start a session on it. The task
+ * lists and the user are refreshed afterwards.
  */
 export function useAdoptIntention() {
   const { user, updateUser } = useAuth();
@@ -46,7 +68,7 @@ export function useAdoptIntention() {
   const userId = user?.id ?? NO_USER;
   return useMutation({
     mutationFn: async (title: string): Promise<TaskView> => {
-      const task = await createTask(title);
+      const task = (await findOpenTask(title)) ?? (await createTask(title));
       // The task exists now; making it current is a follow-up the user can redo by hand.
       try {
         updateUser(await setCurrentTask(task.id));
