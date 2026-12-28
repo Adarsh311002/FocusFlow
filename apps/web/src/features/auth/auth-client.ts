@@ -245,20 +245,55 @@ export async function fetchMe(): Promise<UserView> {
  * The one way to answer "is this browser signed in?" after a reload: the access token
  * is gone, so the refresh cookie is asked. A logged-out visitor is the normal case, so
  * every API-level failure resolves to `null` instead of rejecting — landing on the sign-in
- * page is the right outcome for both "never signed in" and "the API is having a bad day".
+ * page is the right outcome for "never signed in".
+ *
+ * A failure that says nothing about the session (the API unreachable, restarting during a
+ * deploy, answering 5xx or 429) is retried a few times first, while the app keeps showing
+ * "Checking your session…": otherwise a reload during a short outage would look exactly
+ * like being signed out. Retrying the refresh is safe: the server's previous-token overlap
+ * window (D23) accepts the old cookie if a lost answer had already rotated it. Only when
+ * every retry fails does it fall back to `null`.
  */
-export async function restoreSession(): Promise<UserView | null> {
-  try {
-    const outcome = await refresh();
-    if (outcome.status === 'no-session') {
-      return null;
+export const RESTORE_RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000, 8000];
+
+function isTransient(error: ApiError): boolean {
+  return (
+    error.status === 0 ||
+    error.status === 429 ||
+    error.status >= 500 ||
+    error.code === 'MALFORMED_RESPONSE'
+  );
+}
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+export async function restoreSession({
+  retryDelaysMs = RESTORE_RETRY_DELAYS_MS,
+  wait = sleep,
+}: {
+  readonly retryDelaysMs?: readonly number[];
+  readonly wait?: (ms: number) => Promise<void>;
+} = {}): Promise<UserView | null> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const outcome = await refresh();
+      if (outcome.status === 'no-session') {
+        return null;
+      }
+      return await fetchMe();
+    } catch (error) {
+      if (!(error instanceof ApiError)) {
+        throw error;
+      }
+      const delay = retryDelaysMs[attempt];
+      if (delay === undefined || !isTransient(error)) {
+        clearAccessToken();
+        return null;
+      }
+      await wait(delay);
     }
-    return await fetchMe();
-  } catch (error) {
-    if (error instanceof ApiError) {
-      clearAccessToken();
-      return null;
-    }
-    throw error;
   }
 }

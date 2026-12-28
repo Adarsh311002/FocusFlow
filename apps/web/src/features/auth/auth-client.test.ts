@@ -358,10 +358,48 @@ describe('restoreSession', () => {
     expect(getAccessToken()).toBeNull();
   });
 
-  it('resolves to null when the API is failing, rather than crashing the app', async () => {
-    stubFetch(() => errorResponse(500, 'INTERNAL', 'Internal server error'));
+  it('retries a failing API, then resolves to null rather than crashing the app', async () => {
+    const calls = stubFetch(() => errorResponse(500, 'INTERNAL', 'Internal server error'));
+    const waits: number[] = [];
 
-    await expect(restoreSession()).resolves.toBeNull();
+    await expect(
+      restoreSession({
+        retryDelaysMs: [10, 20],
+        wait: (ms) => {
+          waits.push(ms);
+          return Promise.resolve();
+        },
+      }),
+    ).resolves.toBeNull();
+    expect(waits).toEqual([10, 20]);
+    expect(requestsTo(calls, authPaths.refresh)).toHaveLength(3);
+  });
+
+  it('rides out a short outage instead of signing the user out', async () => {
+    let refreshCalls = 0;
+    stubFetch((request) => {
+      if (request.url.endsWith(authPaths.refresh)) {
+        refreshCalls += 1;
+        return refreshCalls === 1
+          ? errorResponse(503, 'INTERNAL', 'Restarting')
+          : jsonResponse(200, refreshBody('restored'));
+      }
+      return jsonResponse(200, { user: userBody });
+    });
+
+    await expect(restoreSession({ wait: () => Promise.resolve() })).resolves.toEqual(userBody);
+    expect(refreshCalls).toBe(2);
+  });
+
+  it('does not retry an answer about the session itself', async () => {
+    const calls = stubFetch(() =>
+      errorResponse(401, 'SESSION_INVALID', 'Refresh session is invalid.'),
+    );
+    const wait = vi.fn(() => Promise.resolve());
+
+    await expect(restoreSession({ wait })).resolves.toBeNull();
+    expect(wait).not.toHaveBeenCalled();
+    expect(requestsTo(calls, authPaths.refresh)).toHaveLength(1);
   });
 });
 
