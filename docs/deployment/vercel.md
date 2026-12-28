@@ -53,8 +53,9 @@ If the logs say Redis cannot be found, add `?family=0` to the end of `REDIS_URL`
 
 ## 2. Vercel (web)
 
-1. In `vercel.json`, replace `REPLACE-WITH-YOUR-API-ADDRESS` with the Railway domain
-   (no `https://`, the file already has it). Commit and push.
+1. In `vercel.json`, put the Railway domain in the `/api` rewrite **and** in the
+   `Content-Security-Policy` header's `connect-src` (both `https://` and `wss://`), or the
+   browser will refuse the live connection. Commit and push.
 2. **Add New Project**, import the repository. Keep the root directory at the repository root.
 3. Set these environment variables before the first build:
 
