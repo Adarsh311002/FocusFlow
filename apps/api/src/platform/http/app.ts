@@ -39,6 +39,7 @@ import { createClientAddress } from './client-address.js';
 import { createErrorHandler, notFoundHandler } from './errors.js';
 import { createHttpRateLimits } from './rate-limit.js';
 import { requestIdMiddleware } from './request-id.js';
+import { createSecurityHeaders } from './security-headers.js';
 
 type AppDeps = {
   config: AppConfig;
@@ -85,6 +86,7 @@ export const createApp = ({
 
   // The request id is established first so both HTTP logs and error logs carry it.
   app.use(requestIdMiddleware);
+  app.use(createSecurityHeaders({ hsts: config.APP_ENV === 'production' }));
   app.use(
     pinoHttp({
       logger,

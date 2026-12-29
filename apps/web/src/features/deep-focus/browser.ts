@@ -16,17 +16,36 @@ export function isFullscreen(): boolean {
   );
 }
 
+/**
+ * Whether this tab is holding the user to full screen. It becomes true only once full
+ * screen was actually granted, so leaving it afterwards counts as "away". A browser or a
+ * policy that refuses full screen (or a reload, which drops it) must not make the user
+ * look absent: that would break every such session within seconds of starting.
+ */
+let fullscreenKept = false;
+
 /** Must run inside the click (or key press) that asked for it; browsers refuse otherwise. */
 export function enterFullscreen(): void {
-  if (!fullscreenSupported() || isFullscreen()) {
+  if (!fullscreenSupported()) {
     return;
   }
-  document.documentElement.requestFullscreen().catch(() => {
-    // Refused (no user gesture, or a browser policy): the guard treats it as "away".
-  });
+  if (isFullscreen()) {
+    fullscreenKept = true;
+    return;
+  }
+  document.documentElement.requestFullscreen().then(
+    () => {
+      fullscreenKept = true;
+    },
+    () => {
+      // Refused (no user gesture, or a browser policy): go on without full screen.
+      fullscreenKept = false;
+    },
+  );
 }
 
 export function exitFullscreen(): void {
+  fullscreenKept = false;
   if (isFullscreen()) {
     document.exitFullscreen().catch(() => {
       // Already left.
@@ -34,14 +53,22 @@ export function exitFullscreen(): void {
   }
 }
 
-/** "Is the user here?": the tab is visible, the window focused, and full screen kept. */
+/**
+ * "Is the user here?": the tab is visible, the window focused, and full screen kept when
+ * it was granted.
+ */
 export function userIsPresent(): boolean {
   if (typeof document === 'undefined') {
     return true;
   }
   const visible = document.visibilityState === 'visible';
   const focused = document.hasFocus();
-  return visible && focused && (!fullscreenSupported() || isFullscreen());
+  return visible && focused && (!fullscreenKept || isFullscreen());
+}
+
+/** Test seam: forgets whether full screen was granted, as a reload would. */
+export function resetFullscreenKept(): void {
+  fullscreenKept = false;
 }
 
 // ---- Which tab watches the session -----------------------------------------------------

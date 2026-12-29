@@ -100,6 +100,29 @@ describe('the daily intention ritual', () => {
     expect(storedOutcomes()).toContain('set');
   });
 
+  it('reuses an open task of the same name instead of adding a duplicate', async () => {
+    const { api, calls } = renderRitual();
+    const existing = api.addTask('Write the runbook');
+    await screen.findByRole('dialog', { name: QUESTION });
+
+    fireEvent.change(screen.getByLabelText('Today’s one thing'), {
+      target: { value: '  write   the RUNBOOK ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Begin my day' }));
+
+    await waitFor(
+      () => {
+        expect(storedOutcomes()).toContain('set');
+      },
+      { timeout: 5000 },
+    );
+    expect(calls.some((call) => call.method === 'POST' && pathOf(call) === '/tasks')).toBe(false);
+    const current = calls.find(
+      (call) => call.method === 'PUT' && pathOf(call) === '/me/current-task',
+    );
+    expect(current === undefined ? null : parsedBody(current)).toEqual({ taskId: existing.id });
+  });
+
   it('leaves the goal alone when it is not changed', async () => {
     const { calls } = renderRitual();
     await screen.findByRole('dialog', { name: QUESTION });

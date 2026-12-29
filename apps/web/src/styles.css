@@ -153,6 +153,78 @@ select option {
   color: var(--ff-ink);
 }
 
+/* The open list of a select. Browsers that support customizable selects (Chrome and Edge
+   135+) draw it in the site's own style instead of the operating system's grey menu; the
+   element stays a real <select>, so keyboard use, screen readers and phone pickers are
+   unchanged. Other browsers keep their native menu, coloured by the rule above. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    cursor: pointer;
+  }
+
+  select:disabled {
+    cursor: not-allowed;
+  }
+
+  select::picker-icon {
+    color: var(--ff-muted);
+    transition: rotate 0.2s;
+  }
+
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  ::picker(select) {
+    margin-block: 0.4rem;
+    padding: 0.35rem;
+    border: 1px solid var(--ff-line);
+    border-radius: 0.9rem;
+    background: var(--ff-canvas-2);
+    color: var(--ff-ink);
+    box-shadow: var(--ff-shadow);
+    max-height: min(18rem, 60vh);
+    overflow-y: auto;
+  }
+
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.6rem;
+    background: transparent;
+    color: var(--ff-ink);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  select option:hover,
+  select option:focus-visible {
+    background: var(--ff-surface-strong);
+    outline: none;
+  }
+
+  select option:checked {
+    color: var(--ff-focus);
+  }
+
+  select option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--ff-focus);
+  }
+}
+
 input[type='checkbox'] {
   accent-color: var(--ff-focus);
 }
