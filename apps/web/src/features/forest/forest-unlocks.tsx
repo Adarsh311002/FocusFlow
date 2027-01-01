@@ -1,7 +1,7 @@
 import type { ForestMilestoneId } from '@focus-flow/contracts';
 import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '../auth/auth-context';
 import { CREATURE, MILESTONE_TEXT, useForest } from './forest-data';
@@ -9,6 +9,10 @@ import { CREATURE, MILESTONE_TEXT, useForest } from './forest-data';
 // GF6: when a milestone is newly reached, a creature arrives with a gentle note. What was
 // already shown is remembered per user in this browser; the first read only remembers, so a
 // long history never arrives as a burst of old news.
+//
+// A creature that arrives while the page is out of sight (another tab, another app) waits
+// until the user is back, and its note stays for the full time once they can see it: a
+// note shown to nobody would be remembered as seen and never reach them.
 
 const SHOW_FOR_MS = 9_000;
 const ARRIVE_AFTER_MS = 800;
@@ -32,6 +36,27 @@ function writeSeen(userId: string, ids: readonly ForestMilestoneId[]): void {
   }
 }
 
+function pageVisible(): boolean {
+  return typeof document === 'undefined' || document.visibilityState === 'visible';
+}
+
+/** Whether the page is in sight, following the browser's visibility changes. */
+function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(pageVisible);
+  useEffect(() => {
+    const update = (): void => {
+      setVisible(pageVisible());
+    };
+    document.addEventListener('visibilitychange', update);
+    window.addEventListener('focus', update);
+    return () => {
+      document.removeEventListener('visibilitychange', update);
+      window.removeEventListener('focus', update);
+    };
+  }, []);
+  return visible;
+}
+
 export function ForestUnlocks() {
   const { status, user } = useAuth();
   if (status !== 'authenticated' || user === null) {
@@ -44,6 +69,10 @@ function Announcer({ userId }: { readonly userId: string }) {
   const forest = useForest();
   // The newly reached milestones, newest first; the note leads with the newest.
   const [arrivals, setArrivals] = useState<readonly ForestMilestoneId[]>([]);
+  const visible = usePageVisible();
+  // Set when new arrivals had to wait for the user to come back.
+  const waited = useRef(false);
+  const [whileAway, setWhileAway] = useState(false);
   const arrived = arrivals[0] ?? null;
   const unlocked = (forest.data?.milestones ?? [])
     .filter((milestone) => milestone.unlockedAt !== null)
@@ -63,10 +92,16 @@ function Announcer({ userId }: { readonly userId: string }) {
     if (fresh.length === 0) {
       return undefined;
     }
+    if (!visible) {
+      waited.current = true;
+      return undefined;
+    }
     // A breath after the page settles, then the creature arrives.
     // Remembered only once shown, so a cancelled timer (a re-run) never loses an arrival.
     const timer = setTimeout(() => {
       writeSeen(userId, unlocked);
+      setWhileAway(waited.current);
+      waited.current = false;
       setArrivals(fresh);
     }, ARRIVE_AFTER_MS);
     return () => {
@@ -74,10 +109,11 @@ function Announcer({ userId }: { readonly userId: string }) {
     };
     // `key` stands for `unlocked`: rerun only when the set of reached milestones changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [forest.isSuccess, key, userId]);
+  }, [forest.isSuccess, key, userId, visible]);
 
   useEffect(() => {
-    if (arrived === null) {
+    // The note only counts down while it can be seen.
+    if (arrived === null || !visible) {
       return undefined;
     }
     const timer = setTimeout(() => {
@@ -86,7 +122,7 @@ function Announcer({ userId }: { readonly userId: string }) {
     return () => {
       clearTimeout(timer);
     };
-  }, [arrived]);
+  }, [arrived, visible]);
 
   const milestone = forest.data?.milestones.find((entry) => entry.id === arrived);
   return (
@@ -103,7 +139,13 @@ function Announcer({ userId }: { readonly userId: string }) {
             {CREATURE[milestone.creature].emoji}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-medium">{`${CREATURE[milestone.creature].name} moved into your forest`}</p>
+            <p className="font-medium">
+              {`${whileAway ? 'While you were away, ' : ''}${
+                whileAway
+                  ? CREATURE[milestone.creature].name.toLowerCase()
+                  : CREATURE[milestone.creature].name
+              } moved into your forest`}
+            </p>
             <p className="text-sm text-muted">
               {MILESTONE_TEXT[milestone.id].title}
               {arrivals.length > 1 ? ` · and ${String(arrivals.length - 1)} more` : ''}
