@@ -83,6 +83,79 @@ export function claimDeepFocus(sessionId: string): void {
   } catch {
     // Without storage this tab cannot remember; the layer offers "Continue here" again.
   }
+  rememberMode(sessionId);
+}
+
+// ---- Where the user works --------------------------------------------------------------
+// Asked before a Deep Focus session starts (DF7). `strict`: only in Focus Flow, so leaving
+// starts the warning and can end the session (DF2). `flexible`: here and in other tabs or
+// apps (a course video, the docs), so leaving is never watched. Kept in this browser: the
+// choice belongs to the session, shared by its tabs, and survives a reload.
+
+export type DeepFocusMode = 'strict' | 'flexible';
+
+const MODE_KEY = 'ff-deep-focus-mode';
+const LAST_MODE_KEY = 'ff-deep-focus-last-mode';
+let nextMode: DeepFocusMode = 'strict';
+
+const isMode = (value: unknown): value is DeepFocusMode =>
+  value === 'strict' || value === 'flexible';
+
+/** Set by the start form just before the session is started; claimed with it. */
+export function chooseDeepFocusMode(mode: DeepFocusMode): void {
+  nextMode = mode;
+  try {
+    window.localStorage.setItem(LAST_MODE_KEY, mode);
+  } catch {
+    // Only means the form will not preselect it next time.
+  }
+}
+
+/** The choice made for the previous session on this device, to preselect; null if none. */
+export function lastDeepFocusMode(): DeepFocusMode | null {
+  try {
+    const stored = window.localStorage.getItem(LAST_MODE_KEY);
+    return isMode(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+function readMode(): { sessionId: string; mode: DeepFocusMode } | null {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(MODE_KEY) ?? 'null');
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'sessionId' in parsed &&
+      'mode' in parsed &&
+      typeof parsed.sessionId === 'string' &&
+      isMode(parsed.mode)
+    ) {
+      return { sessionId: parsed.sessionId, mode: parsed.mode };
+    }
+  } catch {
+    // Unreadable: treated as not chosen.
+  }
+  return null;
+}
+
+/** A session keeps the mode it started with; taking it over in another tab keeps it too. */
+function rememberMode(sessionId: string): void {
+  if (readMode()?.sessionId === sessionId) {
+    return;
+  }
+  try {
+    window.localStorage.setItem(MODE_KEY, JSON.stringify({ sessionId, mode: nextMode }));
+  } catch {
+    // Without storage the session is watched strictly, as before DF7.
+  }
+}
+
+/** How this session is watched; `strict` when nothing was recorded (the original rule). */
+export function deepFocusModeOf(sessionId: string): DeepFocusMode {
+  const stored = readMode();
+  return stored?.sessionId === sessionId ? stored.mode : 'strict';
 }
 
 export function ownsDeepFocus(sessionId: string): boolean {

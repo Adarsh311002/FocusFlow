@@ -22,6 +22,7 @@ import { useServerNowMs } from '../focus/use-server-now';
 import { ParkThought } from '../thoughts/thoughts';
 import {
   claimDeepFocus,
+  deepFocusModeOf,
   enterFullscreen,
   exitFullscreen,
   fullscreenSupported,
@@ -87,7 +88,10 @@ function DeepFocusWatcher() {
 }
 
 function DeepFocusOwner({ session }: { readonly session: InProgress }) {
-  const [owner, setOwner] = useState(() => ownsDeepFocus(session.id));
+  // DF7: a session that allows other tabs is watched nowhere, so any tab may show it.
+  const flexible = deepFocusModeOf(session.id) === 'flexible';
+  const [claimed, setClaimed] = useState(false);
+  const owner = flexible || claimed || ownsDeepFocus(session.id);
   if (!owner) {
     return (
       <Screen>
@@ -103,8 +107,10 @@ function DeepFocusOwner({ session }: { readonly session: InProgress }) {
           className={BRIGHT_BUTTON}
           onClick={() => {
             claimDeepFocus(session.id);
-            enterFullscreen();
-            setOwner(true);
+            if (deepFocusModeOf(session.id) === 'strict') {
+              enterFullscreen();
+            }
+            setClaimed(true);
           }}
         >
           Continue here
@@ -112,7 +118,7 @@ function DeepFocusOwner({ session }: { readonly session: InProgress }) {
       </Screen>
     );
   }
-  return <DeepFocusScreen session={session} />;
+  return <DeepFocusScreen session={session} flexible={flexible} />;
 }
 
 function Screen({ children }: { readonly children: React.ReactNode }) {
@@ -223,7 +229,14 @@ function useLeaveGuard(
 /** How many Deep Focus screens are mounted right now (one, or none). */
 let liveScreens = 0;
 
-export function DeepFocusScreen({ session }: { readonly session: InProgress }) {
+export function DeepFocusScreen({
+  session,
+  flexible = false,
+}: {
+  readonly session: InProgress;
+  /** DF7: the user works in other tabs too, so leaving is never watched. */
+  readonly flexible?: boolean;
+}) {
   const serverNowMs = useServerNowMs();
   const pause = usePauseFocusSession();
   const resume = useResumeFocusSession();
@@ -242,7 +255,7 @@ export function DeepFocusScreen({ session }: { readonly session: InProgress }) {
   const pauseLeftToUse = deep.pausesUsed < DEEP_FOCUS_PAUSES_ALLOWED;
 
   // Leaving only counts while the session runs: a pause is explicitly allowed time away.
-  const guarded = !paused && remaining > 0 && !breakSession.isPending;
+  const guarded = !flexible && !paused && remaining > 0 && !breakSession.isPending;
   const { state: guard, nowMs } = useLeaveGuard(guarded, (effect) => {
     if (effect === 'break') {
       breakSession.mutate(session.id);
@@ -297,9 +310,11 @@ export function DeepFocusScreen({ session }: { readonly session: InProgress }) {
       </ProgressRing>
 
       <p className="text-xs text-white/40">
-        {deep.distractions === 0
-          ? 'No distractions so far'
-          : `${String(deep.distractions)} ${deep.distractions === 1 ? 'distraction' : 'distractions'}`}
+        {flexible
+          ? 'Other tabs allowed: the timer keeps running while you are away, and a bell rings at the end.'
+          : deep.distractions === 0
+            ? 'No distractions so far'
+            : `${String(deep.distractions)} ${deep.distractions === 1 ? 'distraction' : 'distractions'}`}
       </p>
 
       {paused ? (
@@ -314,7 +329,9 @@ export function DeepFocusScreen({ session }: { readonly session: InProgress }) {
             disabled={pending}
             className={BRIGHT_BUTTON}
             onClick={() => {
-              enterFullscreen();
+              if (!flexible) {
+                enterFullscreen();
+              }
               resume.mutate(session.id);
             }}
           >

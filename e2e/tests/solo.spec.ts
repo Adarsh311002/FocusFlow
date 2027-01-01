@@ -106,6 +106,7 @@ test('Deep Focus: real full screen, a return in time counts a distraction, stayi
       'aria-pressed',
       'true',
     );
+    await page.getByText('Only here', { exact: true }).click();
     await page.getByRole('button', { name: 'Start Deep Focus' }).click();
 
     // The breath, then the session fills the screen: this tab watches it (no "Continue here").

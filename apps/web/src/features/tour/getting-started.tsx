@@ -117,7 +117,7 @@ export function GettingStarted() {
     {
       id: 'deep',
       label: 'Try Deep Focus',
-      hint: 'Full screen, no tab switching, calming sounds.',
+      hint: 'Calming sounds, and as strict as you choose.',
       done: deepFocus.sessions > 0,
       action: (
         <Link to="/deep-focus" className={ACTION}>

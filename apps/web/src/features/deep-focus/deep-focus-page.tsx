@@ -11,8 +11,9 @@ import { StartSessionForm } from '../focus/start-session-form';
 // The running session itself is the full-screen layer over every page (DeepFocusLayer).
 
 const RULES = [
-  'The page goes full screen and shows only your intention and the timer.',
-  `Switch tabs, apps or leave full screen and a ${String(DEEP_FOCUS_LEAVE_WARNING_SECONDS)}-second countdown starts. Come back in time and it counts as one distraction; stay away and the session resets.`,
+  'Before you start, choose where you will work: only here, or here and other tabs.',
+  `Only here: the page goes full screen. Switch tabs, apps or leave full screen and a ${String(DEEP_FOCUS_LEAVE_WARNING_SECONDS)}-second countdown starts. Come back in time and it counts as one distraction; stay away and the session resets.`,
+  'Here and other tabs: keep a course video or the docs open elsewhere. The timer keeps running while you are away, and a bell rings when it is done.',
   `One pause of up to ${String(DEEP_FOCUS_PAUSE_SECONDS / 60)} minutes. While paused you may leave.`,
   'Ending early takes a 3-second hold, so an impulse is not enough.',
   'Notes and reminders wait until you are done. A breath before you start helps you settle.',
@@ -68,7 +69,7 @@ export function DeepFocusPage() {
       <div>
         <Eyebrow>( Deep Focus )</Eyebrow>
         <h2 className="font-display mt-3 text-6xl md:text-7xl">
-          One thing. <em className="text-focus">No way out.</em>
+          One thing. <em className="text-focus">No drifting.</em>
         </h2>
         <p className="mt-4 max-w-xl text-muted">
           For the work that needs all of you. Pick what you will finish, choose your sounds, and the

@@ -160,7 +160,7 @@ function DeepFocusStats({ deep }: { readonly deep: FocusSessionInsightsResponse[
         <h4 className="font-display text-3xl">Deep Focus</h4>
         <p className="text-sm text-muted">
           {deep.sessions === 0
-            ? 'Try the Deep Focus tab: full screen, no tab switching.'
+            ? 'Try the Deep Focus tab: focus sounds, and as strict as you choose.'
             : `${String(deep.completed)} of ${String(deep.sessions)} completed, ${String(deep.distractions)} ${deep.distractions === 1 ? 'distraction' : 'distractions'} in all.`}
         </p>
       </div>
