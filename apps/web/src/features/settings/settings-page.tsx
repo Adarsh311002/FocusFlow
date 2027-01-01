@@ -7,13 +7,22 @@ import {
   type UpdateMeRequest,
 } from '@focus-flow/contracts';
 import { useMutation } from '@tanstack/react-query';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
 
 import { disableForest, enableForest, useForestSound } from '../../ui/jungle/soundscape';
 import { buttonClass, Eyebrow, INPUT_CLASS } from '../../ui/primitives';
 import { useTheme } from '../../ui/theme';
 import { authedApiRequest } from '../auth/auth-client';
 import { useAuth } from '../auth/auth-context';
+import {
+  bellEnabled,
+  type NotifyState,
+  notifyState,
+  ringBell,
+  setBellEnabled,
+  setNotifyEnabled,
+  subscribeEndAlert,
+} from '../focus/end-alert';
 import { dailyGoalOf, useSetDailyGoal } from '../intention/intention-queries';
 
 // Settings (ST1–ST5): the person's profile and focus defaults, saved with `PATCH /me`, and
@@ -303,6 +312,65 @@ function ThisDevice() {
   );
 }
 
+const NOTIFY_TEXT: Record<NotifyState, string> = {
+  on: 'On',
+  off: 'Off',
+  'not-asked': 'Not allowed yet',
+  blocked: 'Blocked by the browser',
+  unsupported: 'Not available in this browser',
+};
+
+/** The bell and the notification when a session reaches its time, for this device. */
+function SessionEnd() {
+  const bell = useSyncExternalStore(subscribeEndAlert, bellEnabled);
+  const notify = useSyncExternalStore(subscribeEndAlert, notifyState);
+  return (
+    <Section title="When a session ends">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p>
+          Bell: <strong className="font-medium">{bell ? 'On' : 'Off'}</strong>
+        </p>
+        <div className="flex gap-2">
+          <button type="button" onClick={ringBell} className={buttonClass('ghost', 'px-4 py-2')}>
+            Hear it
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setBellEnabled(!bell);
+            }}
+            className={buttonClass('ghost', 'px-4 py-2')}
+          >
+            {bell ? 'Turn off' : 'Turn on'}
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p>
+          Notification when you are in another tab or app:{' '}
+          <strong className="font-medium">{NOTIFY_TEXT[notify]}</strong>
+        </p>
+        {(notify === 'on' || notify === 'off' || notify === 'not-asked') && (
+          <button
+            type="button"
+            onClick={() => {
+              void setNotifyEnabled(notify !== 'on');
+            }}
+            className={buttonClass('ghost', 'px-4 py-2')}
+          >
+            {notify === 'on' ? 'Turn off' : notify === 'off' ? 'Turn on' : 'Allow'}
+          </button>
+        )}
+      </div>
+      <p className="text-sm text-muted">
+        {notify === 'blocked'
+          ? 'To get notifications, allow them for this site in your browser settings.'
+          : 'Kept in this browser. The bell rings from an open Focus Flow tab; after a reload, click the page once so the browser allows sound.'}
+      </p>
+    </Section>
+  );
+}
+
 /** `/settings` (ST4). */
 export function SettingsPage() {
   return (
@@ -314,6 +382,7 @@ export function SettingsPage() {
       <Profile />
       <FocusDefaults />
       <ThisDevice />
+      <SessionEnd />
     </div>
   );
 }

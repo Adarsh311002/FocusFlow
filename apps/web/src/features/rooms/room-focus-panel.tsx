@@ -2,6 +2,7 @@ import type { FocusSessionView, RoomId, TaskId, TaskView, UserId } from '@focus-
 import { useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '../auth/auth-context';
+import { primeEndAlert } from '../focus/end-alert';
 import { focusOutcomeMessage } from '../focus/focus-outcome';
 import {
   useCurrentFocusSession,
@@ -195,6 +196,8 @@ export function RoomFocusPanel({
       : null;
 
   function submitJoin(): void {
+    // The bell at the end of the run may only sound if this click unlocked audio.
+    primeEndAlert();
     actions.clearError();
     void actions.join(chosenTaskId === '' ? null : (chosenTaskId as TaskId), shareIntention);
   }
