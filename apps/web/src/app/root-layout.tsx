@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../features/auth/auth-context';
 import { authErrorMessage } from '../features/auth/auth-messages';
 import { DeepFocusLayer, useDeepFocusActive } from '../features/deep-focus/deep-focus-layer';
+import { SessionEndAlert } from '../features/focus/session-end-alert';
 import { ForestUnlocks } from '../features/forest/forest-unlocks';
 import { dailyGoalOf, useSetDailyGoal } from '../features/intention/intention-queries';
 import { DailyIntentionRitual } from '../features/intention/intention-ritual';
@@ -367,6 +368,7 @@ export function RootLayout() {
           <JungleHint />
         </>
       )}
+      <SessionEndAlert />
       <DeepFocusLayer />
     </div>
   );

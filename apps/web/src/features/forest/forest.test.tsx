@@ -72,12 +72,13 @@ function forest(unlocked: readonly string[]): ForestResponse {
 }
 
 let answer: ForestResponse = forest([]);
+let forestReads = 0;
 
 function renderWith(element: React.ReactNode) {
   const api = createFakeTaskApi();
   stubFetch((request) =>
     new URL(request.url, 'http://localhost').pathname.endsWith('/forest')
-      ? jsonResponse(200, answer)
+      ? (forestReads++, jsonResponse(200, answer))
       : api.handle(request),
   );
   const root = createRootRoute({ component: () => <>{element}</> });
@@ -145,5 +146,39 @@ describe('creature arrivals', () => {
     });
     expect(await screen.findByText('A frog moved into your forest')).not.toBeNull();
     expect(screen.getByRole('link', { name: 'Visit your forest' })).not.toBeNull();
+  });
+
+  it('waits while the user is in another tab, then greets them when they are back', async () => {
+    let visibility: DocumentVisibilityState = 'visible';
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => visibility,
+    });
+    window.localStorage.setItem(`ff-forest-seen:${userBody.id}`, '["first-seed"]');
+    visibility = 'hidden';
+    answer = forest(['first-seed', 'ten-sessions']);
+    forestReads = 0;
+    renderWith(<ForestUnlocks />);
+    await waitFor(() => {
+      expect(forestReads).toBeGreaterThan(0);
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+    });
+    // Shown to nobody would mean never seen: it waits, and is not remembered yet.
+    expect(screen.queryByText(/moved into your forest/)).toBeNull();
+    expect(window.localStorage.getItem(`ff-forest-seen:${userBody.id}`)).toBe('["first-seed"]');
+
+    visibility = 'visible';
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(
+      await screen.findByText('While you were away, a frog moved into your forest', undefined, {
+        timeout: 3_000,
+      }),
+    ).not.toBeNull();
+    // Back to jsdom's own (prototype) value.
+    Reflect.deleteProperty(document, 'visibilityState');
   });
 });

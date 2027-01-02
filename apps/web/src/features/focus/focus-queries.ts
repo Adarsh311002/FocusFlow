@@ -19,6 +19,7 @@ import { claimDeepFocus } from '../deep-focus/browser';
 import { useRealtimeClient, useRealtimeStatus } from '../realtime/realtime-provider';
 import { listFocusSessions } from '../review/review-client';
 import { focusSessionKeys } from '../review/review-queries';
+import { announceFreshCompletion } from './end-alert';
 import {
   breakFocusSession,
   getCurrentFocusSession,
@@ -478,6 +479,8 @@ export function useFocusSessionEvents(): void {
     const offEvent = client.onFocusSessionUpdated((event) => {
       // Only a terminal session is remembered; an in-progress payload is never cached.
       rememberEnded(queryClient, userId, event.session);
+      // The bell for a session that just reached its time (display only, like the notice).
+      announceFreshCompletion(event.session);
       refresh();
     });
     // Events between the handshake and the room join are lost, so every connect (including

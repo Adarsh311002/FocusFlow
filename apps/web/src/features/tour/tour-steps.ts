@@ -31,7 +31,7 @@ export const TOUR_STEPS: readonly [TourStep, ...TourStep[]] = [
     anchor: 'nav-deep-focus',
     fallback: { anchor: 'account', note: IN_MENU },
     title: 'Deep Focus',
-    body: 'For work that needs all of you: full screen, only your intention and the timer, calming sounds, and one pause. Switch away for more than 10 seconds and the session resets.',
+    body: 'For work that needs all of you: your intention, the timer, calming sounds and one pause. Choose "Only here" for full screen (away for more than 10 seconds and the session resets), or "Here and other tabs" to study from a video or the docs.',
   },
   {
     id: 'rooms',

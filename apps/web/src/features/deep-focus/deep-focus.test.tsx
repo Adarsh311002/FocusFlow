@@ -125,6 +125,7 @@ describe('Deep Focus', () => {
     renderFocusApp({ initialPath: '/deep-focus' });
     await boot();
 
+    fireEvent.click(screen.getByRole('radio', { name: /Only here/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Start Deep Focus' }));
     await settle(100);
     expect(screen.getByRole('dialog', { name: 'Settle in' })).not.toBeNull();
@@ -147,6 +148,7 @@ describe('Deep Focus', () => {
     const release = world.hold(
       (request) => request.method === 'GET' && pathOf(request) === '/focus-sessions/current',
     );
+    fireEvent.click(screen.getByRole('radio', { name: /Only here/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Start Deep Focus' }));
     await settle(15_800);
     expect(deepScreen()).not.toBeNull();
@@ -184,6 +186,7 @@ describe('Deep Focus', () => {
     fireEvent.click(within(picker).getByRole('button', { name: /^Rain/ }));
     expect(playingSounds()).toEqual(['brown']);
 
+    fireEvent.click(screen.getByRole('radio', { name: /Only here/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Start Deep Focus' }));
     await settle(15_800);
     const dialog = deepScreen() as HTMLElement;
@@ -197,6 +200,7 @@ describe('Deep Focus', () => {
     const world = startFocusWorld();
     renderFocusApp({ initialPath: '/deep-focus' });
     await boot();
+    fireEvent.click(screen.getByRole('radio', { name: /Only here/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Start Deep Focus' }));
     await settle(100);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -309,5 +313,51 @@ describe('Deep Focus', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue here' }));
     await settle(300);
     expect(screen.getByRole('button', { name: 'Hold to end' })).not.toBeNull();
+  });
+});
+
+describe('where the user works (DF7)', () => {
+  it('asks before starting and starts nothing until a choice is made', async () => {
+    const world = startFocusWorld();
+    renderFocusApp({ initialPath: '/deep-focus' });
+    await boot();
+
+    expect(screen.getByRole('group', { name: 'Where will you work?' })).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Start Deep Focus' }));
+    await settle(100);
+    expect(screen.getByRole('alert').textContent).toBe('Choose where you will work first.');
+    expect(screen.queryByRole('dialog', { name: 'Settle in' })).toBeNull();
+    await settle(20_000);
+    expect(focusWrites(world.calls)).toHaveLength(0);
+  });
+
+  it('with other tabs allowed, leaving never warns, counts or ends the session', async () => {
+    const world = startFocusWorld();
+    renderFocusApp({ initialPath: '/deep-focus' });
+    await boot();
+    fireEvent.click(screen.getByRole('radio', { name: /Here and other tabs/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start Deep Focus' }));
+    await settle(15_800);
+    const dialog = deepScreen() as HTMLElement;
+    expect(within(dialog).getByText(/Other tabs allowed/)).not.toBeNull();
+
+    await settle(2_000);
+    await leave();
+    await settle(30_000);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await comeBack();
+    await settle(500);
+    expect(posts(world.calls, '/break')).toHaveLength(0);
+    expect(posts(world.calls, '/distraction')).toHaveLength(0);
+    expect(deepScreen()).not.toBeNull();
+  });
+
+  it('remembers the last choice on this device for the next session', async () => {
+    window.localStorage.setItem('ff-deep-focus-last-mode', 'flexible');
+    startFocusWorld();
+    renderFocusApp({ initialPath: '/deep-focus' });
+    await boot();
+    const flexible = screen.getByRole('radio', { name: /Here and other tabs/ });
+    expect((flexible as HTMLInputElement).checked).toBe(true);
   });
 });

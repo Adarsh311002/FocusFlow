@@ -9,17 +9,38 @@ import { useEffect, useRef, useState } from 'react';
 
 import { buttonClass, INPUT_CLASS } from '../../ui/primitives';
 import { useAuth } from '../auth/auth-context';
-import { enterFullscreen, exitFullscreen } from '../deep-focus/browser';
+import {
+  chooseDeepFocusMode,
+  type DeepFocusMode,
+  enterFullscreen,
+  exitFullscreen,
+  lastDeepFocusMode,
+} from '../deep-focus/browser';
 import { SettleIn } from '../deep-focus/settle-in';
 import { SoundPicker } from '../deep-focus/sound-picker';
 import { stopAllSounds } from '../deep-focus/sounds';
 import { useAdoptIntention } from '../intention/intention-queries';
 import { useTask, useTaskList } from '../tasks/task-queries';
+import { primeEndAlert } from './end-alert';
 import { focusErrorMessage } from './focus-messages';
 import { useStartFocusSession } from './focus-queries';
 import { MAX_CUSTOM_MINUTES, MIN_CUSTOM_MINUTES, parseDurationMinutes } from './focus-time';
 
 const PRESET_MINUTES = [15, 25, 50] as const;
+
+/** DF7: asked before a Deep Focus session starts. */
+const WORK_MODES: readonly { mode: DeepFocusMode; title: string; detail: string }[] = [
+  {
+    mode: 'strict',
+    title: 'Only here',
+    detail: 'Full screen. Leave the tab for 10 seconds and the session resets.',
+  },
+  {
+    mode: 'flexible',
+    title: 'Here and other tabs',
+    detail: 'For course videos, docs or other apps. Leaving never ends the session.',
+  },
+];
 const DEFAULT_PRESET = 25;
 
 /** A preset chosen by radio, or the custom field once the user types in it. */
@@ -53,6 +74,9 @@ export function StartSessionForm({ deep = false }: { readonly deep?: boolean }) 
   const [durationError, setDurationError] = useState<string | null>(null);
   const [intention, setIntention] = useState('');
   const adopt = useAdoptIntention();
+  // DF7: where the user will work; preselected from the last Deep Focus on this device.
+  const [workMode, setWorkMode] = useState<DeepFocusMode | null>(() => lastDeepFocusMode());
+  const [workModeError, setWorkModeError] = useState<string | null>(null);
   // DF5: the breath before a Deep Focus session starts.
   const [settling, setSettling] = useState<StartFocusSessionRequest | null>(null);
   // The sounds chosen here go on into the session; leaving the page without starting one
@@ -86,7 +110,13 @@ export function StartSessionForm({ deep = false }: { readonly deep?: boolean }) 
   }
 
   async function submit(): Promise<void> {
-    if (deep) {
+    // The bell at the end may only sound if this click unlocked audio.
+    primeEndAlert();
+    if (deep && workMode === null) {
+      setWorkModeError('Choose where you will work first.');
+      return;
+    }
+    if (deep && workMode === 'strict') {
       // It needs this very click: browsers refuse full screen without one.
       enterFullscreen();
     }
@@ -130,6 +160,7 @@ export function StartSessionForm({ deep = false }: { readonly deep?: boolean }) 
 
   function startDeep(request: StartFocusSessionRequest): void {
     setSettling(null);
+    chooseDeepFocusMode(workMode ?? 'strict');
     startingDeep.current = true;
     // The tab that starts it watches it: useStartFocusSession claims it (DF2).
     start.mutate(request, {
@@ -143,6 +174,7 @@ export function StartSessionForm({ deep = false }: { readonly deep?: boolean }) 
   const naming = intention.trim() !== '';
   const pending = start.isPending || adopt.isPending;
   const error =
+    workModeError ??
     durationError ??
     (adopt.error === null
       ? start.error === null
@@ -245,6 +277,33 @@ export function StartSessionForm({ deep = false }: { readonly deep?: boolean }) 
         </select>
       </div>
 
+      {deep && (
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-sm font-medium text-muted">Where will you work?</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {WORK_MODES.map((option) => (
+              <label
+                key={option.mode}
+                className="cursor-pointer rounded-2xl border border-line bg-surface px-4 py-3 text-sm transition hover:bg-surface-strong has-[:checked]:border-focus has-[:checked]:bg-focus/15 has-[:checked]:shadow-glow has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus"
+              >
+                <input
+                  className="sr-only"
+                  type="radio"
+                  name="workMode"
+                  checked={workMode === option.mode}
+                  onChange={() => {
+                    setWorkMode(option.mode);
+                    setWorkModeError(null);
+                  }}
+                />
+                <span className="block font-medium">{option.title}</span>
+                <span className="mt-1 block text-xs text-muted">{option.detail}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       {deep ? (
         <div className="space-y-2">
           <p className="text-sm font-medium text-muted">
@@ -254,11 +313,12 @@ export function StartSessionForm({ deep = false }: { readonly deep?: boolean }) 
         </div>
       ) : (
         <p className="text-xs text-muted">
-          Want no way out?{' '}
+          The timer keeps running while you use other tabs, and a bell rings when it is done. Want
+          no way out?{' '}
           <Link to="/deep-focus" className="text-focus underline underline-offset-4">
             Try Deep Focus
           </Link>
-          : full screen, no tab switching.
+          : full screen and focus sounds, as strict as you choose.
         </p>
       )}
 

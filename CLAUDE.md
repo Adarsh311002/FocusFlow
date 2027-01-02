@@ -377,6 +377,12 @@ Full text: `docs/decisions/decision-log.md`. Migration `0014`.
 - **DF5** Its own tab `/deep-focus` (the dashboard form links to it). Full-screen view (intention, timer, park a thought, one pause, 3 s hold to end, focus sounds: brown/pink/white noise, rain, waves, fireplace in any mix, last mix remembered on the device), 15 s settle-in breath, wake lock; pop-ups and rituals wait, the page behind is `inert`.
 - **DF6** Distractions on the ended notice and in history; insights `deepFocus { sessions, completed, broken, distractionFree, distractions, unbrokenRun }` on Review.
 
+### Working away from the tab (DF7, EA1–EA3, GF7, requested 2027-01-01; technical defaults awaiting review)
+Full text: `docs/decisions/decision-log.md`. Web only, no API or schema change.
+- **DF7** The Deep Focus form asks "Where will you work?": **Only here** (DF2 leave rule, full screen) or **Here and other tabs** (nothing watched, no full screen, never broken by the page). Required; last choice preselected; kept per session in `localStorage`; unknown → strict. The server does not know the mode (flexible sessions count as distraction-free in DF6).
+- **EA1–EA3** When a session reaches its time: a synthesized bell and, while the page is out of sight, a system notification and a "⏰ Time is up" tab title (display only, W3). Announced once, from the local solo countdown or a fresh `focus:session:updated` completion (solo or room; not a check-in). Starting or joining unlocks audio and asks once for notification permission; `/settings` "When a session ends" switches both per device.
+- **GF7** Forest arrival notes found while the page is hidden wait until it is visible ("While you were away, …") and only count down while visible.
+
 ### Welcome tour and getting started (TR1–TR5, approved 2026-12-07; technical defaults awaiting review)
 Full text: `docs/decisions/decision-log.md`. Web only, no API or schema change.
 - **TR1** A spotlight tour (loop, focus panel, Deep Focus, Rooms, Review, Goals, forest, account menu); Back/Next, arrows, Skip, Esc; seen/skipped remembered per user in `localStorage`. **TR2** Stops anchor on `data-tour` elements; hidden ones fall back to the account menu with a note.
